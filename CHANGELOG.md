@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.2.0](https://github.com/joncodeofficial/react-native-particle/compare/v2.1.0...v2.2.0) (2026-12-25)
+
+### Features
+
+* grounds to bounce on, events, and trails by distance ([cf195e5](https://github.com/joncodeofficial/react-native-particle/commit/cf195e5901e9abe58c7593bef0b0b56b9e4cb6de))
+
+### Documentation
+
+* grounds, events and what is left to do ([a50de3e](https://github.com/joncodeofficial/react-native-particle/commit/a50de3e0adfdbde12de1e70aee9257c9449f051a))
+
 ## [2.1.0](https://github.com/joncodeofficial/react-native-particle/compare/v2.0.0...v2.1.0) (2026-12-25)
 
 ### Features
