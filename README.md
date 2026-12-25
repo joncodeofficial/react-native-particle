@@ -64,14 +64,28 @@ An effect is in the units of what draws it: pixels, metres... Times are seconds 
 | `speed` | Away from the emitter, on top of `velocity` |
 | `gravity` | `{ x, y, z }` |
 | `drag` | Slows down: the speed left after a second is `exp(-drag)` |
+| `forces` | Points that pull, push, swirl or absorb: see below |
+| `flow` | Currents that change little by little, for smoke and fire: `{ strength, size, speed }` |
 | `turbulence` | A random push each frame, every way or by axis |
 | `size`, `sizeOverLife` | The side, and what it is multiplied by along the life |
 | `colorOverLife` | The colours along the life. `'transparent'` keeps the colour before it |
 | `tints` | Each particle takes one of these colours |
 | `rotation`, `spin` | Degrees, and degrees a second |
 | `stretch` | Drawn along its way, longer by what it travels in these seconds: sparks, rain, speed lines. Instead of `rotation` |
+| `tumble` | 3D: `rotation` and `spin` go round an axis, instead of facing the camera. `true` for each its own, or `{ x, y, z }` |
+| `sorted` | 3D: the far ones first, for particles that cover each other. It needs the camera |
 
 A curve is evenly spread, `[0, 1, 0]`, or placed along the life, `[[0, 0], [0.2, 1], [1, 0]]`.
+
+### Forces
+
+```ts
+forces: [{ pull: 1500, absorb: 26 }] // coins that fly to the player
+forces: [{ pull: 1100, swirl: 720, absorb: 14 }] // a portal
+forces: [{ position: { x: 200, y: 300 }, pull: -900, radius: 150 }] // pushes away, nearby
+```
+
+`pull` and `swirl` are accelerations. In 3D, `swirl` goes round `axis` (Y unless told). `system.moveForce(0, x, y)` moves the first one.
 
 ## Systems
 
@@ -88,6 +102,15 @@ system.count
 
 All of it works on the JS thread and in worklets.
 
+A system can throw particles of another one:
+
+```ts
+rockets.throwAlong(trail, 90) // 90 a second, on its way
+rockets.throwAtDeath(sparks, 260, 0.4) // 260 when it dies, with 0.4 of its velocity
+```
+
+Both are drawn as any other. Update the one that throws first, and keep a reference to the other.
+
 ## 3D with Skia
 
 Give `<Particles>` a camera, with the view and projection in one matrix by columns, as WebGPU has it:
@@ -98,7 +121,15 @@ const camera = useDerivedValue(() => ({ viewProjection, width, height }))
 <Particles system={system} camera={camera} />
 ```
 
-Particles are not sorted by depth: additive ones do not need it.
+Additive particles do not need `sorted`; smoke and paper do.
+
+## Images
+
+`sprite` can be an image, or a sheet with the frames of an animation, played once along the life:
+
+```tsx
+<Particles system={system} sprite={{ image, columns: 4, rows: 4 }} />
+```
 
 ## WebGPU and TypeGPU
 
@@ -125,9 +156,11 @@ const Instance = d.unstruct({
 })
 ```
 
-If the effect has `stretch`, a second buffer, `system.stretches`, has 16 bytes a particle: from its centre to its tip (x, y, z and a 0). `stretchLayout` describes it.
+A second buffer, `system.poses`, has 16 bytes a particle, as `poseLayout` describes. With `tumble`, its turn: a quaternion, to draw a mesh for each particle. With `stretch`, x, y, z from its centre to its tip, and a 0.
 
-[`example/src/WebGPU3D.tsx`](example/src/WebGPU3D.tsx) is a whole one.
+For a `sorted` effect, give the camera too: `system.updateInstances(dt, camera)`.
+
+[`example/src/webgpu`](example/src/webgpu) has a fountain of stretched particles and cubes that tumble.
 
 ## Another 2D canvas
 
@@ -158,8 +191,12 @@ Cycles a particle for one frame (moved and written) on one thread of a phone, wi
 | --- | --- | --- | --- |
 | Plain | 11 | 19 | 23 |
 | Turbulence | 19 | 28 | 31 |
-| Turning | 11 | 25 | 28 |
-| Stretched | 13 | 25 | 32 |
+| Flow | 50 | 58 | 60 |
+| One force | 18 | 26 | 29 |
+| Turning | 11 | 26 | 28 |
+| Stretched | 14 | 25 | 32 |
+| Tumbling | 22 | 28 | 37 |
+| Sorted | 43 | | 54 |
 
 Threads, in microseconds a frame, with the phone at rest between frames:
 
