@@ -87,7 +87,15 @@ forces: [{ pull: 1100, swirl: 720, absorb: 14 }] // a portal
 forces: [{ position: { x: 200, y: 300 }, pull: -900, radius: 150 }] // pushes away, nearby
 ```
 
-`pull` and `swirl` are accelerations. In 3D, `swirl` goes round `axis` (Y unless told). `system.moveForce(0, x, y)` moves the first one.
+`pull` and `swirl` are accelerations. In 3D, `swirl` goes round `axis` (Y unless told). `system.moveForce(0, x, y)` moves the first one. With `line: true` it acts from the whole line of `axis`, not from a point: a tornado.
+
+## Grounds
+
+```ts
+grounds: [{ position: { x: 0, y: 2, z: 0 }, normal: { x: 0.3, y: 1 }, width: 6, length: 20, bounce: 0.4, friction: 0.3 }]
+```
+
+Flat, on any slope, and endless without `width` and `length`; past the edge, particles fall. They need no physics engine and know of nothing else, nor of each other. With `kills`, they die on it: throw something at their death and it splashes. `system.placeGround(0, position, normal)` moves the first one.
 
 ## Systems
 
@@ -96,6 +104,7 @@ forces: [{ position: { x: 200, y: 300 }, pull: -900, radius: 150 }] // pushes aw
 ```ts
 system.burst(300, x, y) // at once
 system.rate = 200 // particles a second, from the emitter
+system.rateAlong = 0.3 // particles for each unit it moves: a trail with no gaps at any speed
 system.moveEmitter(x, y) // they are born along the way
 system.placeEmitter(x, y) // with no trail
 system.clear()
@@ -111,7 +120,19 @@ rockets.throwAlong(trail, 90) // 90 a second, on its way
 rockets.throwAtDeath(sparks, 260, 0.4) // 260 when it dies, with 0.4 of its velocity
 ```
 
-Both are drawn as any other. Update the one that throws first, and keep a reference to the other.
+Both are drawn as any other. Update the one that throws first, and keep a reference to the other. It can throw several.
+
+## Events, for sound
+
+```tsx
+<Particles
+  system={bubbles}
+  onDeath={({ count, x, y }) => playPop()}
+  onTouch={({ count, speed }) => playHit(speed)} // landing on one of its grounds: how hard
+/>
+```
+
+Each is called at most once a frame, with how many there were, and the place and the speed of the fastest one: ninety pieces of debris are not ninety sounds. They run on the JS thread, or on the UI thread if they are worklets. Without Skia, call `system.takeEvents()` after each update.
 
 ## 3D with Skia
 
@@ -228,7 +249,8 @@ Cycles a particle for one frame (moved and written) on one thread of a phone, wi
 | Plain | 11 | 19 | 23 |
 | Turbulence | 19 | 28 | 31 |
 | Flow | 50 | 58 | 60 |
-| One force | 18 | 26 | 29 |
+| One force | 20 | 29 | 31 |
+| One ground | 26 | 35 | 37 |
 | Turning | 11 | 26 | 28 |
 | Stretched | 14 | 25 | 32 |
 | Tumbling | 22 | 32 | 40 |
