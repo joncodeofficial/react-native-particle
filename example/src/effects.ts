@@ -1,6 +1,15 @@
 import type { Effect, SystemOptions } from 'react-native-particle';
 import type { ParticlesProps } from 'react-native-particle/skia';
-import { PAPERS, chunks, firePuffs, flash, papers, smokePuffs } from './sheets';
+import {
+  PAPERS,
+  chunks,
+  firePuffs,
+  flash,
+  papers,
+  smokePuffs,
+  crystals,
+  smokeTexture,
+} from './sheets';
 
 export interface Demo {
   name: string;
@@ -135,6 +144,52 @@ const explosion: Demo = {
   ],
 };
 
+// Falls all over the screen, on a wind that changes; `near` is how close: 1 for the middle.
+const flakes = (near: number, opacity: string): Effect => ({
+  shape: { type: 'box', width: 800, height: 1100 },
+  life: [5, 8],
+  velocity: { x: [-15 * near, 25 * near], y: [45 * near, 85 * near] },
+  flow: { strength: 34 * near, size: 420, speed: 0.06 },
+  size: 1,
+  colorOverLife: [
+    [0, '#ffffff00'],
+    [0.12, `#ffffff${opacity}`],
+    [0.85, `#ffffff${opacity}`],
+    [1, '#ffffff00'],
+  ],
+});
+
+/** From the far flakes to the near ones, out of focus. */
+const snow: Demo = {
+  name: 'Snow',
+  effect: { ...flakes(0.55, '70'), size: [2, 4.5] },
+  options: { capacity: 1500, rate: 160 },
+  over: [
+    {
+      effect: { ...flakes(1, 'c0'), size: [5, 9] },
+      options: { capacity: 600, rate: 50 },
+      look: { sprite: 'soft' },
+    },
+    {
+      effect: {
+        ...flakes(1.35, 'e6'),
+        size: [13, 24],
+        rotation: [0, 360],
+        spin: [-110, 110],
+        tumble: true,
+        variants: 3,
+      },
+      options: { capacity: 250, rate: 17 },
+      look: { sprite: crystals, shine: 0.7 },
+    },
+    {
+      effect: { ...flakes(2.6, '30'), size: [38, 80] },
+      options: { capacity: 60, rate: 2.6 },
+      look: { sprite: 'soft' },
+    },
+  ],
+};
+
 /** In pixels. */
 export const flat: Demo[] = [
   {
@@ -162,21 +217,30 @@ export const flat: Demo[] = [
   {
     name: 'Smoke',
     effect: {
-      shape: { type: 'disc', radius: 12 },
-      life: [2.5, 4.5],
-      velocity: { x: [-14, 14], y: [-120, -60] },
-      flow: { strength: 55, size: 300, speed: 0.12 },
+      shape: { type: 'disc', radius: 14 },
+      life: [3, 5],
+      velocity: { x: [-12, 12], y: [-190, -130] },
+      flow: { strength: 42, size: 260, speed: 0.12 },
       drag: 0.35,
-      size: [110, 190],
-      sizeOverLife: [0.25, 0.8, 1],
-      colorOverLife: [
-        [0, '#aab2c200'],
-        [0.15, '#aab2c255'],
-        [1, 'transparent'],
+      size: [210, 330],
+      sizeOverLife: [
+        [0, 0.16],
+        [0.3, 0.55],
+        [1, 1],
       ],
+      colorOverLife: [
+        [0, '#e8e4e000'],
+        [0.06, '#e8e4e0b0'],
+        [0.4, '#b9bcc670'],
+        [1, '#9aa0ae00'],
+      ],
+      // The light is in the texture, from above: they hardly turn.
+      rotation: [-50, 50],
+      spin: [-16, 16],
+      variants: 4,
     },
-    options: { capacity: 400, rate: 60 },
-    look: { sprite: 'soft' },
+    options: { capacity: 400, rate: 34 },
+    look: { sprite: smokeTexture },
   },
   {
     name: 'Sparks',
@@ -225,23 +289,7 @@ export const flat: Demo[] = [
     look: { sprite: papers, shine: 1 },
     burst: 220,
   },
-  {
-    name: 'Snow',
-    effect: {
-      shape: { type: 'box', width: 700, height: 500 },
-      life: [4, 7],
-      velocity: { x: [-22, 22], y: [40, 110] },
-      turbulence: { x: 300 },
-      size: [3, 9],
-      colorOverLife: [
-        [0, '#ffffff00'],
-        [0.15, '#ffffffdd'],
-        [0.8, '#ffffffdd'],
-        [1, 'transparent'],
-      ],
-    },
-    options: { capacity: 2000, rate: 260 },
-  },
+  snow,
   {
     name: 'Rain',
     effect: {
@@ -306,17 +354,20 @@ export const flat: Demo[] = [
       life: 5,
       speed: [150, 420],
       drag: 2.5,
-      forces: [{ pull: 1500, absorb: 26 }],
-      size: [16, 22],
+      forces: [{ pull: 1500, absorb: 30 }],
+      tumble: { y: 1 },
+      rotation: [0, 360],
+      spin: [360, 720],
+      size: [34, 44],
       sizeOverLife: [
         [0, 0],
         [0.05, 1],
         [1, 1],
       ],
-      colorOverLife: ['#ffd23f'],
     },
     options: { capacity: 400 },
-    burst: 36,
+    look: { sprite: require('../assets/coin.png'), shine: 0.6 },
+    burst: 26,
     magnet: true,
     throws: [
       {
@@ -444,5 +495,18 @@ export const debris: Effect = {
   tints: ['#8d99ae', '#edf2f4', '#ef233c', '#ff9f1c', '#5c677d'],
   rotation: [0, 360],
   spin: [-540, 540],
+  tumble: true,
+};
+
+/** A rain of coins. */
+export const coins: Effect = {
+  is3D: true,
+  shape: { type: 'box', width: 7, height: 1, depth: 7 },
+  life: [2.4, 3],
+  gravity: { y: -5 },
+  drag: 0.4,
+  size: [0.4, 0.6],
+  rotation: [0, 360],
+  spin: [200, 620],
   tumble: true,
 };

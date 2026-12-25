@@ -29,7 +29,10 @@ type ViewGroup = ReturnType<typeof createView>['group'];
 /** Draws one frame on `target`. */
 type Draw = (dt: number, target: GPUTextureView, view: ViewGroup) => void;
 /** Makes what a scene needs, once. */
-export type Scene = (gpu: Gpu, systems: ParticleSystem[]) => Draw;
+export type Scene = (
+  gpu: Gpu,
+  systems: ParticleSystem[],
+) => Draw | Promise<Draw>;
 
 function createView(root: TgpuRoot) {
   const buffer = root.createBuffer(View).$usage('uniform');
@@ -50,7 +53,7 @@ async function start(
   const format = navigator.gpu.getPreferredCanvasFormat();
   context.configure({ device, format, alphaMode: 'opaque' });
   const view = createView(root);
-  const drawScene = scene({ root, format, width, height }, systems);
+  const drawScene = await scene({ root, format, width, height }, systems);
 
   let frame = 0;
   let first = 0;

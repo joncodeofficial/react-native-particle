@@ -3,19 +3,17 @@ import { useParticleSystem } from 'react-native-particle';
 import { d, std, tgpu } from 'typegpu';
 import { debris } from '../effects';
 import { BACKGROUND, Stage, type Scene } from './Stage';
-import { gpuSystem, instances, poses, viewLayout } from './layouts';
+import {
+  DEPTH,
+  depthView,
+  gpuSystem,
+  instances,
+  poses,
+  turn,
+  viewLayout,
+} from './layouts';
 
 const CORNERS = 36;
-
-// A vector turned by a quaternion.
-const turn = tgpu.fn(
-  [d.vec4f, d.vec3f],
-  d.vec3f,
-)((q, v) => {
-  'use gpu';
-  const t = std.mul(std.cross(q.xyz, v), 2);
-  return std.add(std.add(v, std.mul(t, q.w)), std.cross(q.xyz, t));
-});
 
 const vertex = tgpu.vertexFn({
   in: {
@@ -71,19 +69,9 @@ const scene: Scene = ({ root, format, width, height }, systems) => {
     vertex,
     fragment,
     targets: { format },
-    depthStencil: {
-      format: 'depth24plus',
-      depthWriteEnabled: true,
-      depthCompare: 'less',
-    },
+    depthStencil: DEPTH,
   });
-  const depth = root.device
-    .createTexture({
-      size: [width, height],
-      format: 'depth24plus',
-      usage: GPUTextureUsage.RENDER_ATTACHMENT,
-    })
-    .createView();
+  const depth = depthView(root, width, height);
   const drawn = systems.map(system => gpuSystem(root, system));
   return (dt, target, view) =>
     drawn.forEach((system, i) => {

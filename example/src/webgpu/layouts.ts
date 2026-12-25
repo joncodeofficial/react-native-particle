@@ -3,7 +3,7 @@ import {
   POSE_STRIDE,
   type ParticleSystem,
 } from 'react-native-particle';
-import { d, tgpu, type TgpuRoot } from 'typegpu';
+import { d, std, tgpu, type TgpuRoot } from 'typegpu';
 
 // `system.instances`, as TypeGPU describes it.
 const Instance = d.unstruct({
@@ -66,3 +66,28 @@ export function gpuSystem(root: TgpuRoot, system: ParticleSystem) {
     },
   };
 }
+
+// A vector turned by a quaternion.
+export const turn = tgpu.fn(
+  [d.vec4f, d.vec3f],
+  d.vec3f,
+)((q, v) => {
+  'use gpu';
+  const t = std.mul(std.cross(q.xyz, v), 2);
+  return std.add(std.add(v, std.mul(t, q.w)), std.cross(q.xyz, t));
+});
+
+export const DEPTH = {
+  format: 'depth24plus',
+  depthWriteEnabled: true,
+  depthCompare: 'less',
+} as const;
+
+export const depthView = (root: TgpuRoot, width: number, height: number) =>
+  root.device
+    .createTexture({
+      size: [width, height],
+      format: DEPTH.format,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT,
+    })
+    .createView();

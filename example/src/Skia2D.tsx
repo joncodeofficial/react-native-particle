@@ -15,15 +15,16 @@ import { flat, type Demo } from './effects';
 
 // The demo's own system first, then what goes over it and what takes its throws.
 function createLayers(demo: Demo, x: number, y: number) {
+  const position = { x, y };
   const main = createParticleSystem(demo.effect, {
     ...demo.options,
-    position: { x, y },
+    position,
   });
   if (demo.magnet) {
     main.moveForce(0, x, y);
   }
   const over = (demo.over ?? []).map(({ effect, options, look, burst }) => ({
-    system: createParticleSystem(effect, options),
+    system: createParticleSystem(effect, { ...options, position }),
     look,
     burst,
   }));

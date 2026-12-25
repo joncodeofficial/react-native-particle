@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Chips } from '../Chips';
+import { Coins } from './Coins';
 import { Debris } from './Debris';
 import { Fountain } from './Fountain';
 
 const SCENES = [
   { name: 'Fountain', Scene: Fountain },
   { name: 'Debris', Scene: Debris },
+  { name: 'Coins', Scene: Coins },
 ];
 
 export function WebGPU3D() {

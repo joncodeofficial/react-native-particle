@@ -170,3 +170,46 @@ export const papers: SpriteSheet = {
   ...createSpriteSheet(PAPERS, SIDE, (canvas, i) => SHAPES[i]?.(canvas)),
   random: true,
 };
+
+// Six arms, each with `twigs` pairs.
+function crystal(twigs: number, reach: number) {
+  const path = Skia.PathBuilder.Make();
+  const middle = SIDE / 2;
+  for (let arm = 0; arm < 6; arm++) {
+    const angle = (arm * Math.PI) / 3;
+    const at = (far: number, turn = 0, from = 0) =>
+      [
+        middle + Math.cos(angle) * from + Math.cos(angle + turn) * far,
+        middle + Math.sin(angle) * from + Math.sin(angle + turn) * far,
+      ] as const;
+    path.moveTo(middle, middle).lineTo(...at(28));
+    for (let i = 1; i <= twigs; i++) {
+      const from = (28 * i) / (twigs + 0.6);
+      const far = reach * (1.2 - i / (twigs + 1));
+      path.moveTo(...at(far, Math.PI / 3, from));
+      path.lineTo(...at(0, 0, from));
+      path.lineTo(...at(far, -Math.PI / 3, from));
+    }
+  }
+  return path.build();
+}
+
+const CRYSTALS = [crystal(2, 11), crystal(3, 9), crystal(1, 13)];
+export const crystals: SpriteSheet = {
+  ...createSpriteSheet(CRYSTALS.length, SIDE, (canvas, i) => {
+    const line = paper.copy();
+    line.setStyle(PaintStyle.Stroke);
+    line.setStrokeWidth(3.4);
+    line.setStrokeCap(StrokeCap.Round);
+    canvas.drawPath(CRYSTALS[i]!, line);
+  }),
+  random: true,
+};
+
+/** Four puffs, with their light. */
+export const smokeTexture: SpriteSheet = {
+  image: require('../assets/smoke.png'),
+  columns: 2,
+  rows: 2,
+  random: true,
+};
