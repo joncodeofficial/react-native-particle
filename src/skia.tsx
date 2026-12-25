@@ -6,11 +6,12 @@ import {
   ColorType,
   FilterMode,
   MipmapMode,
-  Picture,
+  Picture as SkiaPicture,
   Skia,
   TileMode,
   VertexMode,
   createPicture,
+  useImage,
   type SkCanvas,
   type SkImage,
   type SkPaint,
@@ -22,9 +23,12 @@ import {
 } from 'react-native-reanimated'
 import type { Camera, ParticleSystem } from './specs/ParticleSystem.nitro'
 
+/** `require('./coin.png')`, `{ uri }` or an image already loaded. Nothing is drawn until it loads. */
+export type Picture = number | { uri: string } | SkImage
+
 /** Several pictures in an image, left to right, then down: the frames of an animation, played once along the life. */
 export interface SpriteSheet {
-  image: SkImage
+  image: Picture
   columns: number
   rows: number
   /** Not an animation: each particle takes one picture, of as many as its effect's `variants`. */
@@ -51,8 +55,10 @@ export function createSpriteSheet(
   return { image: surface.makeImageSnapshot(), columns, rows }
 }
 
-/** What each particle looks like. An image is multiplied by its colour. */
-export type Sprite = 'circle' | 'soft' | 'square' | SkImage | SpriteSheet
+/**
+ * What each particle looks like. An image is multiplied by its colour, and its longer side is the particle's size.
+ */
+export type Sprite = 'circle' | 'soft' | 'square' | Picture | SpriteSheet
 
 export interface ParticlesProps {
   system: ParticleSystem
@@ -78,7 +84,7 @@ const SPRITES = {
   image: 'picture(chosen, life / 256, uv)',
 }
 
-// `size` is a frame's; half a pixel in, so that its neighbours do not show.
+// `size` is a frame's, fitted in the particle; half a pixel in, so that its neighbours do not show.
 const PICTURE = `
   uniform shader sprite;
   uniform float2 size;
@@ -87,7 +93,9 @@ const PICTURE = `
   half4 picture(float chosen, float life, float2 uv) {
     float frame = random > 0 ? chosen : floor(life * grid.x * grid.y);
     float2 place = float2(mod(frame, grid.x), floor(frame / grid.x));
-    return sprite.eval(place * size + clamp(uv * size, float2(0.5), size - 0.5));
+    float2 at = (uv - 0.5) * max(size.x, size.y) + size * 0.5;
+    float2 inside = step(float2(0), at) * step(at, size);
+    return sprite.eval(place * size + clamp(at, float2(0.5), size - 0.5)) * inside.x * inside.y;
   }`
 
 function particleShader(kind: keyof typeof SPRITES) {
@@ -97,7 +105,8 @@ function particleShader(kind: keyof typeof SPRITES) {
     uniform float shine;
     ${image ? PICTURE : ''}
     half4 main(float2 corner) {
-      float2 cell = floor(corner / 2);
+      // Half a unit of room on each side: at the edge, uv goes a bit past 0 and 1 and must not jump to another cell.
+      float2 cell = floor((corner + 0.5) / 2);
       float2 uv = corner - cell * 2;
       // The engine packs these: see corners in the spec.
       float chosen = floor(cell.x / 16);
@@ -114,12 +123,31 @@ function particleShader(kind: keyof typeof SPRITES) {
   return effect
 }
 
-function particlePaint(
-  system: ParticleSystem,
-  sprite: Sprite,
-  additive: boolean,
-  shine: number
-) {
+// The picture of a sprite, on its own or in a sheet, and what it takes to load it.
+function pictureOf(sprite: Sprite) {
+  if (typeof sprite === 'string') {
+    return null
+  }
+  const sheet: SpriteSheet =
+    typeof sprite === 'object' && 'columns' in sprite
+      ? sprite
+      : { image: sprite, columns: 1, rows: 1 }
+  const { image } = sheet
+  if (typeof image === 'number') {
+    return { sheet, source: image }
+  }
+  return 'uri' in image
+    ? { sheet, source: image.uri }
+    : { sheet, source: null, loaded: image }
+}
+
+function useSpriteImage(sprite: Sprite): SkImage | null {
+  const picture = pictureOf(sprite)
+  const image = useImage(picture?.source)
+  return picture?.loaded ?? image
+}
+
+function colorShader(system: ParticleSystem) {
   const table = new Uint8Array(system.colorTable)
   const colors = Skia.Image.MakeRaster(
     {
@@ -131,17 +159,37 @@ function particlePaint(
     Skia.Data.fromBytes(table),
     LIVES * 4
   )
-  const clamp = TileMode.Clamp
-  const children = [
-    colors.makeShaderOptions(clamp, clamp, FilterMode.Nearest, MipmapMode.None),
-  ]
+  const { Clamp } = TileMode
+  return colors.makeShaderOptions(
+    Clamp,
+    Clamp,
+    FilterMode.Nearest,
+    MipmapMode.None
+  )
+}
+
+// Null while its image loads.
+function particlePaint(
+  system: ParticleSystem,
+  sprite: Sprite,
+  image: SkImage | null,
+  additive: boolean,
+  shine: number
+): SkPaint | null {
+  const sheet = pictureOf(sprite)?.sheet
+  const children = [colorShader(system)]
   const uniforms = [shine]
-  if (typeof sprite !== 'string') {
-    const sheet: SpriteSheet =
-      'image' in sprite ? sprite : { image: sprite, columns: 1, rows: 1 }
-    const { image, columns, rows, random = false } = sheet
+  if (sheet) {
+    if (!image) {
+      return null
+    }
+    const { columns, rows, random = false } = sheet
+    const { Clamp } = TileMode
+    // With mipmaps, or a large image would flicker in small particles.
     children.push(
-      image.makeShaderOptions(clamp, clamp, FilterMode.Linear, MipmapMode.None)
+      image
+        .makeTextureImage({ mipmapped: true })
+        .makeShaderOptions(Clamp, Clamp, FilterMode.Linear, MipmapMode.Linear)
     )
     uniforms.push(
       image.width() / columns,
@@ -164,14 +212,14 @@ function particlePaint(
 
 function drawFrame(
   system: ParticleSystem,
-  paint: SkPaint,
+  paint: SkPaint | null,
   dt: number,
   camera?: Camera
 ) {
   'worklet'
   const count = system.updateTriangles(dt, camera)
   return createPicture((canvas) => {
-    if (count === 0) {
+    if (count === 0 || !paint) {
       return
     }
     const vertices = Skia.MakeVertices(
@@ -192,9 +240,10 @@ export function Particles({
   shine = 0,
   camera,
 }: ParticlesProps) {
+  const image = useSpriteImage(sprite)
   const paint = useMemo(
-    () => particlePaint(system, sprite, additive, shine),
-    [system, sprite, additive, shine]
+    () => particlePaint(system, sprite, image, additive, shine),
+    [system, sprite, image, additive, shine]
   )
   const empty = useMemo(() => createPicture(() => {}), [])
   const picture = useSharedValue(empty)
@@ -202,5 +251,5 @@ export function Particles({
     const dt = Math.min((timeSincePreviousFrame ?? 0) / 1000, LONGEST_FRAME)
     picture.value = drawFrame(system, paint, dt, camera?.value)
   })
-  return <Picture picture={picture} />
+  return <SkiaPicture picture={picture} />
 }
