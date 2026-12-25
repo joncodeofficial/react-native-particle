@@ -1,7 +1,7 @@
 {
   "name": "react-native-particle",
   "version": "1.0.2",
-  "description": "High-performance particle system for React Native — C++ engine via Nitro Modules with zero JS overhead. Runs entirely on the UI thread using Android Canvas & iOS Core Graphics. New Architecture ready.",
+  "description": "Particle engine for React Native: 2D and 3D, in C++ with SIMD, through Nitro Modules. Draw it with React Native Skia or WebGPU.",
   "main": "./lib/commonjs/index.js",
   "module": "./lib/module/index.js",
   "types": "./lib/typescript/module/src/index.d.ts",
@@ -9,7 +9,7 @@
   "source": "src/index",
   "exports": {
     ".": {
-      "react-native": "./src/index",
+      "react-native": "./src/index.ts",
       "import": {
         "types": "./lib/typescript/module/src/index.d.ts",
         "default": "./lib/module/index.js"
@@ -17,6 +17,17 @@
       "require": {
         "types": "./lib/typescript/commonjs/src/index.d.ts",
         "default": "./lib/commonjs/index.js"
+      }
+    },
+    "./skia": {
+      "react-native": "./src/skia.tsx",
+      "import": {
+        "types": "./lib/typescript/module/src/skia.d.ts",
+        "default": "./lib/module/skia.js"
+      },
+      "require": {
+        "types": "./lib/typescript/commonjs/src/skia.d.ts",
+        "default": "./lib/commonjs/skia.js"
       }
     },
     "./package.json": "./package.json"
@@ -29,7 +40,8 @@
     "release:dry-run": "semantic-release --dry-run",
     "build": "tsc --noEmit && bob build",
     "codegen": "nitrogen --logLevel=\"debug\" && yarn build",
-    "postcodegen": "npm --prefix example run pod"
+    "postcodegen": "npm --prefix example run pod",
+    "test:cpp": "cmake -S cpp -B build/cpp && cmake --build build/cpp -j 8 && ctest --test-dir build/cpp --output-on-failure"
   },
   "keywords": [
     "react-native",
@@ -43,37 +55,37 @@
     "snow",
     "animation",
     "visual-effects",
-    "canvas",
-    "native-rendering",
     "react-native-skia",
     "skia",
     "nitro-modules",
     "new-architecture",
-    "turbo-modules",
     "jsi",
     "cpp",
     "high-performance",
     "ios",
-    "android"
+    "android",
+    "react-native-webgpu",
+    "webgpu",
+    "typegpu",
+    "simd",
+    "3d"
   ],
   "files": [
     "src",
+    "skia",
     "react-native.config.js",
     "lib",
     "nitrogen",
     "cpp",
+    "!cpp/tests",
+    "!cpp/bench",
+    "!cpp/CMakeLists.txt",
     "nitro.json",
     "android/build.gradle",
     "android/fix-prefab.gradle",
     "android/gradle.properties",
     "android/CMakeLists.txt",
     "android/src",
-    "ios/**/*.h",
-    "ios/**/*.m",
-    "ios/**/*.mm",
-    "ios/**/*.cpp",
-    "ios/**/*.swift",
-    "app.plugin.js",
     "*.podspec",
     "README.md"
   ],
@@ -103,18 +115,34 @@
     "@types/jest": "^29.5.12",
     "@types/react": "19.2.0",
     "conventional-changelog-conventionalcommits": "^9.1.0",
-    "nitrogen": "0.35.5",
+    "nitrogen": "0.37.2",
     "react": "19.2.3",
-    "react-native": "0.84.1",
+    "react-native": "0.86.3",
     "react-native-builder-bob": "0.41.0",
-    "react-native-nitro-modules": "0.35.5",
+    "react-native-nitro-modules": "0.37.2",
+    "react-native-reanimated": "4.5.1",
+    "react-native-skia": "3.14.0",
+    "react-native-worklets": "0.10.4",
     "semantic-release": "^25.0.3",
+    "typescript": "^5.8.3"
+  },
+  "resolutions": {
     "typescript": "^5.8.3"
   },
   "peerDependencies": {
     "react": "*",
     "react-native": "*",
-    "react-native-nitro-modules": "*"
+    "react-native-nitro-modules": ">=0.37.0",
+    "react-native-reanimated": ">=4.0.0",
+    "react-native-skia": ">=3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native-reanimated": {
+      "optional": true
+    },
+    "react-native-skia": {
+      "optional": true
+    }
   },
   "eslintConfig": {
     "root": true,

@@ -1,0 +1,311 @@
+// The engine's tests, with nothing to install: cmake -S cpp -B build && cmake --build build && ctest --test-dir build
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+#include "../math/Math.hpp"
+#include "ParticleSystem.hpp"
+#include "ThreadPool.hpp"
+
+using namespace particle;
+
+static int failures = 0;
+#define CHECK(ok)                                             \
+  do {                                                        \
+    if (!(ok)) {                                              \
+      std::printf("%s:%d: %s\n", __FILE__, __LINE__, #ok);    \
+      failures++;                                             \
+    }                                                         \
+  } while (0)
+
+static bool near(float a, float b, float by) { return std::fabs(a - b) <= by; }
+
+static void sineAndCosine() {
+  for (float a = -50; a < 50; a += 0.37f) {
+    F4 s, c;
+    sinCos(set(a), s, c);
+    float sine[4], cosine[4];
+    store(sine, s);
+    store(cosine, c);
+    CHECK(near(sine[2], std::sin(a), 2e-6f));
+    CHECK(near(cosine[1], std::cos(a), 2e-6f));
+  }
+}
+
+static bool same(Vec3 a, Vec3 b, float by = 1e-5f) { return length(a - b) < by; }
+
+static void vectors() {
+  const Vec3 x(1, 0, 0), y(0, 1, 0), z(0, 0, 1), a(1, 2, 3), b(-4, 5, 0.5f);
+  CHECK(same(cross(x, y), z) && same(cross(y, z), x) && same(cross(z, x), y));
+  CHECK(near(dot(a, b), 7.5f, 1e-6f));
+  CHECK(near(dot(cross(a, b), a), 0, 1e-5f) && near(dot(cross(a, b), b), 0, 1e-5f));
+  CHECK(near(length(normalize(b)), 1, 1e-6f));
+  CHECK(same(mix(a, b, 0.5f), Vec3(-1.5f, 3.5f, 1.75f)));
+  const Vec4 c = Vec4(a, 4) * 2 - Vec4(1, 1, 1, 1);
+  CHECK(c.x() == 1 && c.y() == 3 && c.z() == 5 && c.w() == 7 && dot(c, c) == 84);
+  const Vec2 turned = rotate(Vec2{2, 0}, 1.5707963f);
+  CHECK(near(turned.x, 0, 1e-6f) && near(turned.y, 2, 1e-6f) && cross(Vec2{1, 0}, Vec2{0, 1}) == 1);
+}
+
+static void turns() {
+  const float quarter = 1.5707963f;
+  const Vec3 x(1, 0, 0), y(0, 1, 0), z(0, 0, 1), a(1, 2, 3);
+  const Quat aboutZ = Quat::about(z, quarter), aboutX = Quat::about(x, quarter);
+  CHECK(same(rotate(x, aboutZ), y) && same(rotate(y, aboutX), z));
+  // One after another, and back.
+  CHECK(same(rotate(a, aboutX * aboutZ), rotate(rotate(a, aboutZ), aboutX)));
+  CHECK(same(rotate(rotate(a, aboutZ), conjugate(aboutZ)), a));
+  // A quarter turn a second, for a second.
+  Quat q;
+  for (int i = 0; i < 120; i++) q = integrate(q, z * quarter, 1 / 120.0f);
+  CHECK(same(rotate(x, q), y, 1e-4f));
+  CHECK(same(rotate(x, mix(Quat(), aboutZ, 0.5f)), normalize(x + y)));
+}
+
+static void matrices() {
+  const Vec3 a(1, 2, 3), move(5, 6, 7), scale(2, 3, 4);
+  const Quat q = Quat::about(normalize(Vec3(1, 1, 0)), 0.8f);
+  const Mat4 m = Mat4::compose(move, q, scale);
+  const Vec4 there = m * Vec4(a, 1);
+  CHECK(same(Vec3(there.x(), there.y(), there.z()), rotate(a * scale, q) + move) && near(there.w(), 1, 1e-6f));
+  const Mat4 n = Mat4::compose(a, Quat::about(Vec3(0, 0, 1), 2), scale);
+  const Vec4 both = (m * n) * Vec4(move, 1), each = m * (n * Vec4(move, 1));
+  CHECK(length(Vec3(both.x() - each.x(), both.y() - each.y(), both.z() - each.z())) < 1e-3f);
+  float flat[16], turned[16];
+  m.to(flat);
+  transpose(m).to(turned);
+  for (int i = 0; i < 16; i++) CHECK(flat[i] == turned[i % 4 * 4 + i / 4]);
+  // What the camera looks at is in the middle; the near and the far planes are at 0 and 1.
+  const Mat4 view = Mat4::lookAt(a, move, Vec3(0, 1, 0)), lens = Mat4::perspective(1, 1.5f, 0.5f, 50);
+  const Vec4 centre = view * Vec4(move, 1);
+  CHECK(near(centre.x(), 0, 1e-5f) && near(centre.y(), 0, 1e-5f) && near(centre.z(), -length(move - a), 1e-5f));
+  const Vec4 first = lens * Vec4(0, 0, -0.5f, 1), last = lens * Vec4(0, 0, -50, 1);
+  CHECK(near(first.z(), 0, 1e-6f) && near(last.z() / last.w(), 1, 1e-5f));
+}
+
+// Falling with drag, against the same sum done one by one.
+static void fallsAsItShould() {
+  Effect e;
+  e.flat = false;
+  e.life = {10, 10};
+  e.velocityX = {3, 3};
+  e.velocityZ = {5, 5};
+  e.gravity = {0, 0, -10};
+  e.drag = 0.7f;
+  ParticleSystem s(7);
+  s.setEffect(e);
+  s.burst(7, {1, 2, 3});
+  std::vector<Instance> out(7);
+  float x = 1, z = 3, vx = 3, vz = 5;
+  const float dt = 1 / 60.0f, keep = std::exp(-0.7f * dt);
+  for (int i = 0; i < 90; i++) {
+    CHECK(s.update(dt, out.data()) == 7);
+    vx *= keep;
+    vz = (vz - 10 * dt) * keep;
+    x += vx * dt;
+    z += vz * dt;
+  }
+  for (const Instance& p : out) {
+    CHECK(near(p.x, x, 1e-3f) && near(p.y, 2, 1e-6f) && near(p.z, z, 1e-3f));
+    CHECK(near(p.life, 0.15f, 1e-4f));
+  }
+}
+
+static void diesInOrder() {
+  Effect e;
+  e.life = {0.1f, 1};
+  ParticleSystem s(1001);
+  s.setEffect(e);
+  std::vector<Instance> out(1002);
+  for (int i = 0; i < 1001; i++) s.burst(1, {static_cast<float>(i), 0, 0});
+  s.burst(5, {});  // full: no more fit
+  out[1001].x = 1234;
+  int before = s.update(0, out.data());
+  CHECK(before == 1001 && out[1001].x == 1234);
+  for (int i = 0; i < 70; i++) {
+    const int now = s.update(1 / 60.0f, out.data());
+    CHECK(now <= before);
+    for (int k = 1; k < now; k++) CHECK(out[k].x > out[k - 1].x);
+    before = now;
+  }
+  CHECK(before == 0);
+}
+
+static void tables() {
+  Effect e;
+  e.life = {1, 1};
+  e.size = {10, 10};
+  e.sizeOverLife = {{0, 0}, {0.5f, 1}, {1, 0}};
+  e.colorOverLife = {{0, 1, 0, 0, 1}, {1, 0, 0, 1, 0}};
+  e.tints = {{0, 1, 1, 1, 1}, {0, 0.5f, 1, 1, 1}};
+  ParticleSystem s(400);
+  s.setEffect(e);
+  s.burst(400, {});
+  std::vector<Instance> out(400);
+  s.update(0, out.data());
+  int whole = 0, halved = 0;
+  for (const Instance& p : out) {
+    whole += p.color == 0xFF0000FFu;
+    halved += p.color == 0xFF000080u;
+  }
+  CHECK(whole + halved == 400 && whole > 120 && halved > 120);
+  s.update(0.5f, out.data());
+  CHECK(near(out[0].size, 10, 0.1f));
+  CHECK((out[0].color >> 24) > 125 && (out[0].color >> 24) < 130);
+}
+
+static void emitterLeavesATrail() {
+  Effect e;
+  e.life = {5, 5};
+  ParticleSystem s(100);
+  s.setEffect(e);
+  s.setRate(600);
+  s.placeEmitter({0, 0, 0});
+  s.moveEmitter({10, 0, 0});
+  std::vector<Instance> out(100);
+  CHECK(s.update(1 / 60.0f + 1e-5f, out.data()) == 10);
+  for (int i = 0; i < 10; i++) CHECK(near(out[i].x, static_cast<float>(i + 1), 1e-4f));
+  // The rate holds, whatever the frames are.
+  s.clear();
+  for (int i = 0; i < 8; i++) s.update(1 / 100.0f, out.data());
+  CHECK(std::abs(s.count() - 48) <= 1);
+}
+
+static void shapes() {
+  std::vector<Instance> out(2000);
+  Effect e;
+  e.flat = false;
+  e.life = {9, 9};
+  e.radius = 2;
+  e.box = {2, 4, 6};
+  const auto born = [&](Shape shape, Plane plane) {
+    e.shape = shape;
+    e.plane = plane;
+    ParticleSystem s(2000);
+    s.setEffect(e);
+    s.burst(2000, {});
+    s.update(0, out.data());
+  };
+  const auto radius = [](const Instance& p) { return std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z); };
+  born(Shape::Shell, Plane::XY);
+  for (const auto& p : out) CHECK(near(radius(p), 2, 1e-4f));
+  born(Shape::Ring, Plane::XZ);
+  for (const auto& p : out) CHECK(near(radius(p), 2, 1e-4f) && p.y == 0);
+  born(Shape::Disc, Plane::XY);
+  int inner = 0;
+  for (const auto& p : out) {
+    CHECK(radius(p) <= 2.0001f && p.z == 0);
+    inner += radius(p) < 1.41421f;
+  }
+  CHECK(inner > 900 && inner < 1100);  // half the area, half of them
+  born(Shape::Box, Plane::XY);
+  for (const auto& p : out) CHECK(std::fabs(p.x) <= 1 && std::fabs(p.y) <= 2 && std::fabs(p.z) <= 3);
+}
+
+// In 2D nothing leaves XY, whatever the effect says.
+static void staysFlat() {
+  Effect e;
+  e.life = {9, 9};
+  e.shape = Shape::Disc;
+  e.plane = Plane::XZ;
+  e.radius = 5;
+  e.speed = {1, 2};
+  e.velocityZ = {3, 3};
+  e.gravity = {0, 1, 4};
+  e.turbulence = {2, 2, 2};
+  ParticleSystem s(50);
+  s.setEffect(e);
+  s.burst(50, {});
+  std::vector<Instance> out(50);
+  for (int i = 0; i < 30; i++) s.update(1 / 60.0f, out.data());
+  for (const Instance& p : out) CHECK(p.z == 0 && p.y != 0);
+}
+
+static void triangles() {
+  Effect e;
+  e.life = {1, 1};
+  e.size = {4, 4};
+  e.rotation = {1.5707963f, 1.5707963f};
+  ParticleSystem s(3);
+  s.setEffect(e);
+  s.burst(3, {10, 20, 0});
+  std::vector<float> p(3 * kTriangleFloats + 4, -7), c(p);
+  CHECK(s.update(0.5f, p.data(), c.data(), nullptr) == 3);
+  CHECK(p[3 * kTriangleFloats] == -7 && c[3 * kTriangleFloats] == -7);
+  // A quarter turn: the first corner, (-2, -2), goes to (2, -2).
+  CHECK(near(p[0], 12, 1e-4f) && near(p[1], 18, 1e-4f));
+  CHECK(near(p[4], 8, 1e-4f) && near(p[5], 22, 1e-4f));
+  CHECK(p[6] == p[0] && p[7] == p[1]);
+  CHECK(c[0] == 0 && c[1] == 2 * 127 && c[4] == 1 && c[5] == 2 * 127 + 1);
+}
+
+static void camera() {
+  // Looking along -z from the origin, 90 degrees tall, on a square canvas.
+  const Camera cam{Mat4::perspective(1.5707963f, 1, 0.1f, 100), 200, 200};
+  Effect e;
+  e.flat = false;
+  e.life = {1, 1};
+  e.size = {2, 2};
+  ParticleSystem s(2);
+  s.setEffect(e);
+  s.burst(1, {5, 5, -10});
+  s.burst(1, {0, 0, 10});  // behind
+  std::vector<float> p(2 * kTriangleFloats), c(p);
+  s.update(0, p.data(), c.data(), &cam);
+  CHECK(near(p[0], 140, 1e-3f) && near(p[1], 40, 1e-3f));  // its centre at (150, 50), 20 across
+  CHECK(near(p[4], 160, 1e-3f) && near(p[5], 60, 1e-3f));
+  for (int i = 0; i < kTriangleFloats; i++) CHECK(p[kTriangleFloats + i] == 0);
+}
+
+// On one thread or on many, the same to the bit.
+static void threadsChangeNothing() {
+  Effect e;
+  e.flat = false;
+  e.life = {0.2f, 2};
+  e.speed = {1, 9};
+  e.turbulence = {40, 40, 40};
+  std::vector<Instance> a(30000), b(30000);
+  ParticleSystem one(30000, 5), many(30000, 5);
+  one.setThreads(1);
+  many.setThreads(4);
+  for (auto* s : {&one, &many}) {
+    s->setEffect(e);
+    s->setRate(20000);
+  }
+  for (int i = 0; i < 120; i++) {
+    CHECK(one.update(1 / 60.0f, a.data()) == many.update(1 / 60.0f, b.data()));
+  }
+  CHECK(one.count() > 10000);
+  CHECK(std::equal(a.begin(), a.begin() + one.count(), b.begin(),
+                   [](const Instance& x, const Instance& y) { return std::memcmp(&x, &y, sizeof x) == 0; }));
+}
+
+static void poolDoesEachOnce() {
+  ThreadPool pool(3);
+  std::vector<std::atomic<int>> seen(500);
+  for (int round = 0; round < 2000; round++) {
+    pool.run(500, 4, [](void* v, int i) { (*static_cast<std::vector<std::atomic<int>>*>(v))[i]++; }, &seen);
+  }
+  for (auto& n : seen) CHECK(n == 2000);
+}
+
+int main() {
+  sineAndCosine();
+  vectors();
+  turns();
+  matrices();
+  fallsAsItShould();
+  diesInOrder();
+  tables();
+  emitterLeavesATrail();
+  shapes();
+  staysFlat();
+  triangles();
+  camera();
+  threadsChangeNothing();
+  poolDoesEachOnce();
+  std::printf(failures ? "%d checks failed\n" : "all passed\n", failures);
+  return failures != 0;
+}

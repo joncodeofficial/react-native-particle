@@ -1,0 +1,131 @@
+import { processColor, type ColorValue } from 'react-native'
+import type {
+  NativeColorStop,
+  NativeEffect,
+  NativePlane,
+  NativeRange,
+  NativeSizeStop,
+  NativeVec3,
+} from './specs/ParticleSystem.nitro'
+
+/** The same for all, or each particle its own between two. */
+export type Range = number | readonly [min: number, max: number]
+
+/** A value along the life: evenly spread, `[0, 1, 0]`, or placed from 0 to 1, `[[0, 0], [0.2, 1], [1, 0]]`. */
+export type Curve<T> =
+  readonly T[] | readonly (readonly [at: number, value: T])[]
+
+export type Shape =
+  | { type: 'point' }
+  /** Its whole width, height and depth. */
+  | { type: 'box'; width?: number; height?: number; depth?: number }
+  /** Flat circles, on XY unless told. `ring` is only its edge. */
+  | { type: 'disc' | 'ring'; radius: number; plane?: NativePlane }
+  /** 3D. `shell` is only its surface. */
+  | { type: 'ball' | 'shell'; radius: number }
+
+/** An effect, in the units of what draws it: pixels, metres... Times are seconds; angles, degrees. */
+export interface Effect {
+  /** With depth. */
+  is3D?: boolean
+  /** Where particles are born, round the emitter. A point at first. */
+  shape?: Shape
+  /** Seconds each one lives. */
+  life: Range
+  velocity?: { x?: Range; y?: Range; z?: Range }
+  /** Away from the emitter, on top of `velocity`. */
+  speed?: Range
+  gravity?: Partial<NativeVec3>
+  /** Slows down: the speed left after a second is `exp(-drag)`. */
+  drag?: number
+  /** A random push each frame: the most it accelerates, every way or by axis. */
+  turbulence?: number | Partial<NativeVec3>
+  /** Its side when `sizeOverLife` is 1. */
+  size: Range
+  sizeOverLife?: Curve<number>
+  /** `'transparent'` keeps the colour before it. */
+  colorOverLife?: Curve<ColorValue>
+  /** Each particle takes one of these (16 at most) and multiplies its colour by it. */
+  tints?: readonly ColorValue[]
+  rotation?: Range
+  /** Degrees a second. */
+  spin?: Range
+}
+
+const range = (r: Range = 0, scale = 1): NativeRange =>
+  typeof r === 'number'
+    ? { min: r * scale, max: r * scale }
+    : { min: r[0] * scale, max: r[1] * scale }
+
+const vec3 = (v: Partial<NativeVec3> = {}): NativeVec3 => ({
+  x: v.x ?? 0,
+  y: v.y ?? 0,
+  z: v.z ?? 0,
+})
+
+const RADIANS = Math.PI / 180
+
+function stops<T>(curve: Curve<T> = []): [at: number, value: T][] {
+  return curve.map((stop, i) =>
+    Array.isArray(stop)
+      ? [stop[0], stop[1]]
+      : [curve.length > 1 ? i / (curve.length - 1) : 0, stop as T]
+  )
+}
+
+function color(value: ColorValue, at = 0): NativeColorStop {
+  const argb = processColor(value)
+  if (typeof argb !== 'number') {
+    throw new Error(`react-native-particle: "${String(value)}" is not a color`)
+  }
+  const byte = (shift: number) => ((argb >>> shift) & 255) / 255
+  return { at, r: byte(16), g: byte(8), b: byte(0), a: byte(24) }
+}
+
+function colors(curve?: Curve<ColorValue>): NativeColorStop[] {
+  const all = stops(curve)
+  const native = all.map(([at, value]) => color(value, at))
+  // `transparent` is black: fading to it would darken.
+  return native.map((stop, i) => {
+    if (all[i]?.[1] !== 'transparent') {
+      return stop
+    }
+    const { r, g, b } = native[i - 1] ?? native[i + 1] ?? stop
+    return { ...stop, r, g, b }
+  })
+}
+
+const sizes = (curve?: Curve<number>): NativeSizeStop[] =>
+  stops(curve).map(([at, scale]) => ({ at, scale }))
+
+export function toNative(effect: Effect): NativeEffect {
+  const shape = effect.shape ?? { type: 'point' }
+  const { turbulence = 0, velocity = {} } = effect
+  return {
+    flat: !effect.is3D,
+    shape: shape.type,
+    plane: ('plane' in shape && shape.plane) || 'xy',
+    radius: 'radius' in shape ? shape.radius : 0,
+    box:
+      shape.type === 'box'
+        ? vec3({ x: shape.width, y: shape.height, z: shape.depth })
+        : vec3(),
+    life: range(effect.life),
+    velocityX: range(velocity.x),
+    velocityY: range(velocity.y),
+    velocityZ: range(velocity.z),
+    speed: range(effect.speed),
+    gravity: vec3(effect.gravity),
+    drag: effect.drag ?? 0,
+    turbulence:
+      typeof turbulence === 'number'
+        ? { x: turbulence, y: turbulence, z: turbulence }
+        : vec3(turbulence),
+    size: range(effect.size),
+    sizeOverLife: sizes(effect.sizeOverLife),
+    colorOverLife: colors(effect.colorOverLife),
+    tints: effect.tints?.map((tint) => color(tint)) ?? [],
+    rotation: range(effect.rotation, RADIANS),
+    spin: range(effect.spin, RADIANS),
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "main": "../lib/commonjs/skia.js",
+  "module": "../lib/module/skia.js",
+  "types": "../lib/typescript/module/src/skia.d.ts",
+  "react-native": "../src/skia"
+}

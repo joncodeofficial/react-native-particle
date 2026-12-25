@@ -5,15 +5,13 @@ set (PACKAGE_NAME Particle)
 set (CMAKE_VERBOSE_MAKEFILE ON)
 set (CMAKE_CXX_STANDARD 20)
 
-# Enable Raw Props parsing in react-native (for Nitro Views)
-add_compile_options(-DRN_SERIALIZABLE_STATE=1)
-
 # Define C++ library and add all sources
 add_library(${PACKAGE_NAME} SHARED
 	src/main/cpp/cpp-adapter.cpp
-	src/main/cpp/HybridParticleCanvasView_jni.cpp
-	../cpp/ParticleEngineCore.cpp
-	../cpp/HybridParticleEngine.cpp
+	../cpp/HybridParticleFactory.cpp
+	../cpp/HybridParticleSystem.cpp
+	../cpp/engine/ParticleSystem.cpp
+	../cpp/engine/ThreadPool.cpp
 )
 
 # Add Nitrogen specs :)
@@ -27,10 +25,8 @@ include_directories(
 
 find_library(LOG_LIB log)
 
-target_compile_options(${PACKAGE_NAME} PRIVATE
-  -O3
-  -ffast-math
-)
+# Also in debug builds. Not -ffast-math: it undoes the order the sines need.
+target_compile_options(${PACKAGE_NAME} PRIVATE -O3)
 
 # Link all libraries together
 target_link_libraries(

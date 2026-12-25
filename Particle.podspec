@@ -11,23 +11,21 @@ Pod::Spec.new do |s|
   s.authors      = package["author"]
 
   s.platforms    = { :ios => min_ios_version_supported, :visionos => 1.0 }
-  s.source       = { :git => "https://github.com/jonpena/react-native-particle.git", :tag => "#{s.version}" }
+  s.source       = { :git => "https://github.com/joncodeofficial/react-native-particle.git", :tag => "#{s.version}" }
 
   s.source_files = [
-    # Implementation (Swift)
-    "ios/**/*.{swift}",
-    # Autolinking/Registration (Objective-C++)
-    "ios/**/*.{m,mm}",
-    # Implementation (C++ objects)
-    "cpp/**/*.{hpp,cpp}",
+    "cpp/*.{hpp,cpp}",
+    "cpp/engine/*.{hpp,cpp}",
+    "cpp/math/*.hpp",
   ]
+
+  # Before Nitro's files, which add their own settings to these.
+  s.pod_target_xcconfig = {
+    'OTHER_CPLUSPLUSFLAGS' => '-O3'
+  }
 
   load 'nitrogen/generated/ios/Particle+autolinking.rb'
   add_nitrogen_files(s)
-
-  s.pod_target_xcconfig = {
-    'OTHER_CPLUSPLUSFLAGS' => '-O3 -ffast-math'
-  }
 
   s.dependency 'React-jsi'
   s.dependency 'React-callinvoker'

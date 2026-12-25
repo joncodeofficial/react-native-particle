@@ -13,20 +13,10 @@
     "androidCxxLibName": "Particle"
   },
   "autolinking": {
-    "ParticleEngine": {
+    "ParticleFactory": {
       "all": {
         "language": "c++",
-        "implementationClassName": "HybridParticleEngine"
-      }
-    },
-    "ParticleCanvasView": {
-      "android": {
-        "language": "kotlin",
-        "implementationClassName": "HybridParticleCanvasView"
-      },
-      "ios": {
-        "language": "swift",
-        "implementationClassName": "HybridParticleCanvasView"
+        "implementationClassName": "HybridParticleFactory"
       }
     }
   },
