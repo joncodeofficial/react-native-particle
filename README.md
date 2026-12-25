@@ -1,364 +1,179 @@
 # react-native-particle
 
-Native 2D particles for React Native with a simple preset-driven API, C++ simulation, and zero JS thread work on the render path.
+A particle engine for React Native: 2D and 3D, in C++ with SIMD, through [Nitro Modules](https://nitro.margelo.com).
 
-> **Platform support:** Android and iOS
+It does the maths and nothing else. Each frame it moves the particles and leaves them ready in memory that JS reads without a copy, for you to draw with [React Native Skia](https://github.com/wcandillon/react-native-skia), [React Native WebGPU](https://github.com/wcandillon/react-native-webgpu), [TypeGPU](https://docs.swmansion.com/TypeGPU/) or anything else.
 
-## Why this library
-
-- Native render path with Android Canvas and iOS Core Graphics
-- C++ simulation with preallocated buffers and SIMD-accelerated math
-- No per-frame particle work on the JS thread
-- Preset-driven API that is easy to drop into React screens
-- Supports thousands of particles without sending frame data through JS
-- Built on Nitro Modules and Fabric-compatible React Native views
-- Useful for fire, smoke, sparkles, snow, confetti, and similar FX
-
-## When to use each API
-
-| API | Use it when |
-| --- | --- |
-| `NativeParticleSystem` | You want to render a particle effect directly in a React Native screen |
-| `PresetConfig` | You want to define how particles spawn, move, change size, change color, and blend |
-| `layer="background"` | The effect should render behind sibling UI |
-| `layer="foreground"` | The effect should render above sibling UI |
-
-If you are building UI in React, start with `NativeParticleSystem`.
+- Four particles at a time with NEON (arm64) or SSE2 (x86-64)
+- One frame of 1,000 particles in 3D takes about 11,000 CPU cycles
+- From 16,000 particles, shared between threads
+- It can be used from any thread: a system goes into a worklet as it is
+- Effects are typed objects: ranges, curves, colours, shapes
 
 ## Installation
-
-### React Native (bare)
 
 ```sh
 npm install react-native-particle react-native-nitro-modules
 ```
 
-Then for iOS:
+To draw with Skia, also `react-native-skia` (3 or later), `react-native-reanimated` and `react-native-worklets`. On iOS, run `pod install`.
 
-```sh
-cd ios && pod install
-```
-
-## Requirements
-
-- React Native `0.78.0` or higher
-- Fabric enabled
-- Node `18+`
+It needs the New Architecture.
 
 ## Quick start
 
-This is the shortest useful flow for most apps:
-
-1. Define a `PresetConfig`
-2. Render `NativeParticleSystem`
-3. Tune `count`, position, and `emitInterval`
-
 ```tsx
-import { View } from 'react-native'
-import { NativeParticleSystem } from 'react-native-particle'
-import type { PresetConfig } from 'react-native-particle'
+import { useParticleSystem, type Effect } from 'react-native-particle'
+import { Particles } from 'react-native-particle/skia'
+import { Canvas } from 'react-native-skia'
 
-const fire: PresetConfig = {
-  velocityX: [-34, 34],
-  velocityY: [-180, -70],
-  accelerationY: -8,
-  dampingVelocity: 0.972,
-  sizeStart: 22,
-  sizeEnd: 0,
-  sizeEase: 'easeOut',
-  lifetimeMin: 1.0,
-  lifetimeMax: 2.1,
-  colorStart: [0.08, 0.03, 0.0, 1.0],
-  colorMid: [1.0, 0.36, 0.02, 1.0],
-  colorMidPoint: 0.34,
-  colorEnd: [1.0, 0.95, 0.28, 0.0],
-  alphaStart: 0.0,
-  alphaEnd: 1.0,
-  alphaEase: 'pulse',
-  blendMode: 'additive',
-  emitRadius: 14,
+const fire: Effect = {
+  shape: { type: 'disc', radius: 26 },
+  life: [0.6, 1.5],
+  velocity: { x: [-22, 22], y: [-240, -110] },
+  drag: 0.6,
+  size: [46, 84],
+  sizeOverLife: [0.5, 1, 0.1],
+  colorOverLife: ['#ffd45e', '#ff7a1a', '#c4200f', 'transparent'],
 }
 
-export const FireDemo = () => {
+export function Fire() {
+  const system = useParticleSystem(fire, {
+    capacity: 600,
+    rate: 320,
+    position: { x: 200, y: 500 },
+  })
   return (
-    <View style={{ flex: 1 }}>
-      <NativeParticleSystem
-        preset={fire}
-        count={400}
-        x={200}
-        y={600}
-        layer="foreground"
-        loop
-        emitInterval={200}
-      />
-    </View>
+    <Canvas style={{ flex: 1 }}>
+      <Particles system={system} sprite="soft" additive />
+    </Canvas>
   )
 }
 ```
 
-This shows the smallest useful flow. In a real app, you will usually centralize
-your effect presets and reuse them across screens.
+## Effects
 
-## Recommended app-level usage
+An effect is in the units of what draws it: pixels, metres... Times are seconds and angles, degrees. A `Range` is a number, or `[min, max]` for each particle to take its own.
 
-For apps with multiple screens or repeated effects, define presets once and
-reuse them instead of building config objects inline everywhere.
+| Field | What it is |
+| --- | --- |
+| `is3D` | With depth. 2D unless told |
+| `shape` | Where particles are born: `point`, `box`, `disc`, `ring`, `ball` or `shell` |
+| `life` | Seconds each one lives |
+| `velocity` | `{ x, y, z }`, each a `Range` |
+| `speed` | Away from the emitter, on top of `velocity` |
+| `gravity` | `{ x, y, z }` |
+| `drag` | Slows down: the speed left after a second is `exp(-drag)` |
+| `turbulence` | A random push each frame, every way or by axis |
+| `size`, `sizeOverLife` | The side, and what it is multiplied by along the life |
+| `colorOverLife` | The colours along the life. `'transparent'` keeps the colour before it |
+| `tints` | Each particle takes one of these colours |
+| `rotation`, `spin` | Degrees, and degrees a second |
+
+A curve is evenly spread, `[0, 1, 0]`, or placed along the life, `[[0, 0], [0.2, 1], [1, 0]]`.
+
+## Systems
+
+`useParticleSystem(effect, options)` makes one that lives as long as the component; `createParticleSystem` is the same without React. Options: `capacity` (1000), `rate`, `position`, `seed`, `threads`.
+
+```ts
+system.burst(300, x, y) // at once
+system.rate = 200 // particles a second, from the emitter
+system.moveEmitter(x, y) // they are born along the way
+system.placeEmitter(x, y) // with no trail
+system.clear()
+system.count
+```
+
+All of it works on the JS thread and in worklets.
+
+## 3D with Skia
+
+Give `<Particles>` a camera, with the view and projection in one matrix by columns, as WebGPU has it:
 
 ```tsx
-import type { PresetConfig } from 'react-native-particle'
+const camera = useDerivedValue(() => ({ viewProjection, width, height }))
 
-export const smokePreset: PresetConfig = {
-  velocityX: [-18, 18],
-  velocityY: [-55, -18],
-  accelerationY: -3,
-  turbulenceX: 22,
-  turbulenceY: 12,
-  dampingVelocity: 0.989,
-  sizeStart: 18,
-  sizeEnd: 56,
-  lifetimeMin: 3.0,
-  lifetimeMax: 5.2,
-  colorStart: [0.48, 0.5, 0.54, 0.32],
-  colorEnd: [0.76, 0.78, 0.82, 0.0],
-  emitRadius: 10,
-}
+<Particles system={system} camera={camera} />
 ```
 
-Then screens can focus on layout and timing:
+Particles are not sorted by depth: additive ones do not need it.
 
-```tsx
-<NativeParticleSystem
-  preset={smokePreset}
-  count={20}
-  x={160}
-  y={420}
-  loop
-  emitInterval={420}
-/>
+## WebGPU and TypeGPU
+
+One call a frame moves the particles and writes one 32-byte instance each. The buffer goes to the GPU as it is:
+
+```ts
+import { INSTANCE_STRIDE, instanceLayout } from 'react-native-particle'
+
+const count = system.updateInstances(dt)
+device.queue.writeBuffer(buffer, 0, system.instances, 0, count * INSTANCE_STRIDE)
+pass.draw(4, count)
 ```
 
-For a fuller working example, see the `example/` app in this repository:
-[react-native-particle example](https://github.com/jonpena/react-native-particle/tree/main/example)
+`instanceLayout` goes in the pipeline's `vertex.buffers`. With TypeGPU:
 
-## API summary
-
-### `NativeParticleSystem`
-
-Use this component when you want a particle effect rendered natively inside a
-React Native screen.
-
-Props:
-
-- `preset`: required `PresetConfig`
-- `count?`: particles emitted per burst
-- `x?`, `y?`: emitter position in logical layout coordinates
-- `loop?`: whether the emitter should keep emitting
-- `emitInterval?`: interval between bursts in milliseconds
-- `layer?`: `'background' | 'foreground'`
-- `style?`: host view override for layout, opacity, or z-order
-
-Notes:
-
-- `x = 0` and `y = 0` are treated by native as “center me” for fullscreen effects
-- `style.zIndex` overrides the default z-order implied by `layer`
-- the host view uses `StyleSheet.absoluteFill`, so make sure the parent has layout
-
-### `PresetConfig`
-
-Use `PresetConfig` to define how particles spawn, move, evolve, and blend.
-
-#### Motion
-
-- `velocityX`, `velocityY`: min/max spawn velocity in logical px/s
-- `accelerationX`, `accelerationY`: constant acceleration
-- `turbulenceX`, `turbulenceY`: per-frame random force for more organic motion
-- `dampingVelocity`: drag multiplier applied each frame
-- `lifetimeMin`, `lifetimeMax`: particle lifetime range in seconds
-
-#### Size
-
-- `sizeStart`, `sizeEnd`: size over lifetime
-- `sizeEase`: `linear | easeIn | easeOut | pulse`
-
-#### Color and alpha
-
-- `colorStart`, `colorEnd`: RGBA color track
-- `colorMid`, `colorMidPoint`: optional 3-stop gradient
-- `alphaStart`, `alphaEnd`, `alphaEase`: optional independent alpha track
-- `randomColor`: random hue per particle
-- `blendMode`: `normal | additive`
-
-#### Emission
-
-- `emitShape`: `point | circle | ring | line`
-- `emitRadius`: radius for `circle` and `ring`
-- `emitWidth`, `emitHeight`: dimensions for `line`
-
-#### Particle shape
-
-- `shape`: `circle | rect | line`
-- `rotationMin`, `rotationMax`: initial angle in degrees
-- `spinMin`, `spinMax`: angular velocity in degrees/s
-
-## Effect recipes
-
-### Soft smoke
-
-```tsx
-const smoke: PresetConfig = {
-  velocityX: [-18, 18],
-  velocityY: [-55, -18],
-  accelerationY: -3,
-  turbulenceX: 22,
-  turbulenceY: 12,
-  dampingVelocity: 0.989,
-  sizeStart: 18,
-  sizeEnd: 56,
-  lifetimeMin: 3.0,
-  lifetimeMax: 5.2,
-  colorStart: [0.48, 0.5, 0.54, 0.32],
-  colorEnd: [0.76, 0.78, 0.82, 0.0],
-  emitRadius: 10,
-}
+```ts
+const Instance = d.unstruct({
+  position: d.float32x3,
+  size: d.float32,
+  rotation: d.float32,
+  color: d.unorm8x4,
+  life: d.float32,
+  random: d.float32,
+})
 ```
 
-### Snow from a line emitter
+[`example/src/WebGPU3D.tsx`](example/src/WebGPU3D.tsx) is a whole one.
 
-```tsx
-const snow: PresetConfig = {
-  velocityX: [-22, 22],
-  velocityY: [18, 48],
-  accelerationY: 4,
-  turbulenceX: 10,
-  dampingVelocity: 0.998,
-  sizeStart: 6,
-  sizeEnd: 4,
-  lifetimeMin: 5.5,
-  lifetimeMax: 8.5,
-  colorStart: [0.96, 0.98, 1.0, 0.9],
-  colorEnd: [0.96, 0.98, 1.0, 0.0],
-  emitShape: 'line',
-  emitWidth: 120,
-  emitHeight: 20,
-}
+## Another 2D canvas
+
+`system.updateTriangles(dt, camera?)` writes two triangles a particle in `system.positions` and, in `system.corners`, where each corner falls in the particle and in `system.colorTable`. [`src/skia.tsx`](src/skia.tsx) draws with it.
+
+## The maths, for your own C++
+
+[`cpp/math`](cpp/math) is what the engine stands on: `Vec2`, `Vec3`, `Vec4`, `Quat` and `Mat4`, on NEON, SSE2 or plain code. Only headers, with no dependencies, so any C++ project can take the folder:
+
+```cpp
+#include "math/Math.hpp"
+using namespace particle;
+
+Quat turn = Quat::about(Vec3(0, 1, 0), angle);
+Mat4 model = Mat4::compose(position, turn, Vec3(1, 1, 1));
+Mat4 seen = Mat4::perspective(fov, aspect, 0.1f, 100) * Mat4::lookAt(eye, target, up) * model;
 ```
 
-### Sparkles
+It is not exposed to JS: a call for each vector would cost more than the sum.
 
-```tsx
-const sparkles: PresetConfig = {
-  velocityX: [-110, 110],
-  velocityY: [-110, 110],
-  accelerationY: 40,
-  dampingVelocity: 0.92,
-  sizeStart: 5,
-  sizeEnd: 0,
-  sizeEase: 'easeOut',
-  lifetimeMin: 0.18,
-  lifetimeMax: 0.45,
-  alphaStart: 0.0,
-  alphaEnd: 1.0,
-  alphaEase: 'pulse',
-  randomColor: true,
-  blendMode: 'additive',
-  emitRadius: 12,
-}
-```
+The engine itself moves particles by fields, four at a time (`F4` in `Simd.hpp`), which beats a `Vec3` for each.
 
-### Foreground confetti
+## What it costs
 
-```tsx
-const confetti: PresetConfig = {
-  velocityX: [-180, 180],
-  velocityY: [-260, -120],
-  accelerationY: 240,
-  turbulenceX: 24,
-  dampingVelocity: 0.985,
-  sizeStart: 9,
-  sizeEnd: 7,
-  sizeEase: 'pulse',
-  lifetimeMin: 1.8,
-  lifetimeMax: 2.8,
-  randomColor: true,
-  shape: 'rect',
-  rotationMin: -180,
-  rotationMax: 180,
-  spinMin: -540,
-  spinMax: 540,
-  emitShape: 'line',
-  emitWidth: 80,
-  emitHeight: 10,
-}
-```
+Cycles a particle for one frame (moved and written) on one thread of a phone, with 1,000 particles:
 
-## Platform behavior and limits
+| | GPU instances | 2D triangles | 3D triangles |
+| --- | --- | --- | --- |
+| Plain | 11 | 19 | 23 |
+| Turbulence | 19 | 28 | 31 |
+| Turning | 11 | 25 | 28 |
 
-### Android
+Threads, in microseconds a frame, with the phone at rest between frames:
 
-- rendering uses `Canvas`, `Paint`, and `Choreographer`
-- simulation and draw cadence stay on the native side
-- additive blending is supported
+| Particles | 1 thread | 2 | 4 |
+| --- | --- | --- | --- |
+| 8,000 | 488 | 573 | 615 |
+| 16,000 | 987 | 914 | 862 |
+| 50,000 | 3,133 | 2,041 | 1,559 |
+| 100,000 | 6,247 | 3,928 | 2,667 |
 
-### iOS
+Waking them costs more than they save under 16,000, so a smaller system stays on one.
 
-- rendering uses `Core Graphics` and `CADisplayLink`
-- simulation and draw cadence stay on the native side
-- additive blending is supported
+`cpp/bench` measures it. `yarn test:cpp` runs the engine's tests, which need only CMake.
 
-### Current limits
+## From 1.x
 
-- this is a 2D particle engine
-- particles are currently rendered as `circle`, `rect`, or `line`
-- there is no sprite or texture particle support yet
-- the engine is optimized for preset-driven FX, not arbitrary shader-based visuals
+`NativeParticleSystem` and its presets are gone: the library no longer draws. An effect is an `Effect`, drawn by `<Particles>` from `react-native-particle/skia`. `dampingVelocity` (each frame) is now `drag` (each second): `-60 * Math.log(damping)`.
 
-## Architecture
+## Licence
 
-```mermaid
-flowchart TD
-  A["React Native API<br/>NativeParticleSystem"] --> B["Native platform view"]
-  B --> C["ParticleEngineCore (C++)"]
-  C --> D["Shared particle buffer<br/>position, color, size, rotation"]
-  D --> E["Android renderer<br/>Canvas + Choreographer"]
-  D --> F["iOS renderer<br/>Core Graphics + CADisplayLink"]
-```
-
-The simulation runs in C++. Each platform steps the engine natively, reads the
-particle buffer directly, and draws using its own renderer. No per-frame
-particle data is sent through the JS thread.
-
-## Roadmap highlights
-
-Upcoming priorities in [ROADMAP.md](/Users/jonathan/Desktop/react-native-particle/ROADMAP.md):
-
-- imperative ref API
-- chained emitters and child bursts
-- sprite or image particles
-- expanded per-particle variation
-- simple force fields
-- preset validation and diagnostics
-
-## Troubleshooting
-
-### Nothing renders
-
-Check the basics first:
-
-- Fabric is enabled
-- the parent view has size
-- the emitter coordinates are inside the visible area
-- `preset` contains valid ranges and values
-
-### The effect is behind or in front of the wrong UI
-
-Use `layer="background"` or `layer="foreground"`. If you need tighter control,
-pass `style={{ zIndex: ... }}`.
-
-### The motion feels too linear
-
-Increase `turbulenceX` / `turbulenceY`, add drag with `dampingVelocity`, and
-use non-linear curves such as `sizeEase: 'easeOut'` or `alphaEase: 'pulse'`.
-
-## License
-
-MIT
+MIT. The vector sine and cosine follow [Jolt Physics](https://github.com/jrouwe/JoltPhysics) (MIT, Jorrit Rouwe).
