@@ -526,14 +526,15 @@ static void events() {
       for (int i = 0; i < frames; i++) s.update(1 / 100.0f, out.data());
       return s.takeEvents();
     };
-    CHECK(run(10).touches.count == 0);
+    const Events start = run(10);
+    CHECK(start.births.count == count + 1 && start.touches.count == 0);
     const Event first = run(35).touches;
     CHECK(first.count > count && near(first.at.x(), 2, 1e-4f) && near(first.speed, 4, 0.15f));
     CHECK(run(0).touches.count == 0);
     run(105);
     // At rest by now: they lie on it, and that is no news.
     const Events rest = run(30);
-    CHECK(rest.touches.count == 0 && rest.deaths.count == 0);
+    CHECK(rest.births.count == 0 && rest.touches.count == 0 && rest.deaths.count == 0);
     const Events last = run(40);
     CHECK(last.deaths.count == count + 1 && last.touches.count == 0 && s.count() == 0);
   }

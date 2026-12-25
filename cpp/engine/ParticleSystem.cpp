@@ -149,6 +149,7 @@ void ParticleSystem::spawn(Vec3 at, Vec3 push) {
   }
   const Vec3 place = at + offset;
   const Vec3 velocity = Vec3(random(e.velocityX), random(e.velocityY), random(e.velocityZ)) + way * random(e.speed) + push;
+  _events.births.add({1, place, length(velocity)});
   const int i = _count++;
   field(X)[i] = place.x();
   field(Y)[i] = place.y();

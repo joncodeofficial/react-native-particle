@@ -133,7 +133,7 @@ ParticleEvents HybridParticleSystem::takeEvents() {
     return ParticleEvent(e.count, e.at.x(), e.at.y(), e.at.z(), e.speed);
   };
   const auto events = _system.takeEvents();
-  return ParticleEvents(toJs(events.deaths), toJs(events.touches));
+  return ParticleEvents(toJs(events.births), toJs(events.deaths), toJs(events.touches));
 }
 
 template <class Update> double HybridParticleSystem::advance(Update update) {
