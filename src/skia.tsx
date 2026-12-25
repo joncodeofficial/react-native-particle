@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 import {
   AlphaType,
   BlendMode,
+  ClipOp,
   ColorType,
   FilterMode,
   MipmapMode,
@@ -10,6 +11,7 @@ import {
   TileMode,
   VertexMode,
   createPicture,
+  type SkCanvas,
   type SkImage,
   type SkPaint,
 } from 'react-native-skia'
@@ -20,11 +22,33 @@ import {
 } from 'react-native-reanimated'
 import type { Camera, ParticleSystem } from './specs/ParticleSystem.nitro'
 
-/** An image with the frames of an animation, played once along the life: left to right, then down. */
+/** Several pictures in an image, left to right, then down: the frames of an animation, played once along the life. */
 export interface SpriteSheet {
   image: SkImage
   columns: number
   rows: number
+  /** Not an animation: each particle takes one picture, of as many as its effect's `variants`. */
+  random?: boolean
+}
+
+/** Draws a sheet: `draw` is called for each picture, from 0, in a square of `side` pixels. */
+export function createSpriteSheet(
+  count: number,
+  side: number,
+  draw: (canvas: SkCanvas, index: number) => void
+): SpriteSheet {
+  const columns = Math.ceil(Math.sqrt(count))
+  const rows = Math.ceil(count / columns)
+  const surface = Skia.Surface.MakeRaster(columns * side, rows * side)
+  const canvas = surface.getCanvas()
+  for (let i = 0; i < count; i++) {
+    canvas.save()
+    canvas.translate((i % columns) * side, Math.floor(i / columns) * side)
+    canvas.clipRect(Skia.XYWHRect(0, 0, side, side), ClipOp.Intersect, true)
+    draw(canvas, i)
+    canvas.restore()
+  }
+  return { image: surface.makeImageSnapshot(), columns, rows }
 }
 
 /** What each particle looks like. An image is multiplied by its colour. */
@@ -36,6 +60,8 @@ export interface ParticlesProps {
   sprite?: Sprite
   /** Adds up its light: fire, sparks. */
   additive?: boolean
+  /** The light on particles that tumble, from 0 (none, unless told) to 1: shade, and a flash as they face it. */
+  shine?: number
   /** For 3D effects. */
   camera?: SharedValue<Camera>
 }
@@ -49,7 +75,7 @@ const SPRITES = {
   circle: 'half4(1 - smoothstep(0.86, 1.0, length(uv * 2 - 1)))',
   soft: 'half4(pow(max(1 - length(uv * 2 - 1), 0), 2))',
   square: 'half4(1)',
-  image: 'picture(cell.y / 256, uv)',
+  image: 'picture(chosen, life / 256, uv)',
 }
 
 // `size` is a frame's; half a pixel in, so that its neighbours do not show.
@@ -57,8 +83,9 @@ const PICTURE = `
   uniform shader sprite;
   uniform float2 size;
   uniform float2 grid;
-  half4 picture(float life, float2 uv) {
-    float frame = floor(life * grid.x * grid.y);
+  uniform float random;
+  half4 picture(float chosen, float life, float2 uv) {
+    float frame = random > 0 ? chosen : floor(life * grid.x * grid.y);
     float2 place = float2(mod(frame, grid.x), floor(frame / grid.x));
     return sprite.eval(place * size + clamp(uv * size, float2(0.5), size - 0.5));
   }`
@@ -67,11 +94,19 @@ function particleShader(kind: keyof typeof SPRITES) {
   const image = kind === 'image'
   const effect = Skia.RuntimeEffect.Make(`
     uniform shader colors;
+    uniform float shine;
     ${image ? PICTURE : ''}
     half4 main(float2 corner) {
       float2 cell = floor(corner / 2);
       float2 uv = corner - cell * 2;
-      return colors.eval(cell.yx + 0.5) * ${SPRITES[kind]};
+      // The engine packs these: see corners in the spec.
+      float chosen = floor(cell.x / 16);
+      float lit = floor(cell.y / 256);
+      float life = cell.y - lit * 256;
+      half4 color = colors.eval(float2(life, cell.x - chosen * 16) + 0.5) * ${SPRITES[kind]};
+      lit /= 31;
+      color.rgb = color.rgb * (1 - shine * 0.35 * (1 - lit)) + color.a * shine * 0.7 * pow(lit, 24);
+      return min(color, color.a);
     }`)
   if (!effect) {
     throw new Error('react-native-particle: Skia did not take the shader')
@@ -82,7 +117,8 @@ function particleShader(kind: keyof typeof SPRITES) {
 function particlePaint(
   system: ParticleSystem,
   sprite: Sprite,
-  additive: boolean
+  additive: boolean,
+  shine: number
 ) {
   const table = new Uint8Array(system.colorTable)
   const colors = Skia.Image.MakeRaster(
@@ -99,10 +135,11 @@ function particlePaint(
   const children = [
     colors.makeShaderOptions(clamp, clamp, FilterMode.Nearest, MipmapMode.None),
   ]
-  const uniforms: number[] = []
+  const uniforms = [shine]
   if (typeof sprite !== 'string') {
-    const { image, columns, rows } =
+    const sheet: SpriteSheet =
       'image' in sprite ? sprite : { image: sprite, columns: 1, rows: 1 }
+    const { image, columns, rows, random = false } = sheet
     children.push(
       image.makeShaderOptions(clamp, clamp, FilterMode.Linear, MipmapMode.None)
     )
@@ -110,7 +147,8 @@ function particlePaint(
       image.width() / columns,
       image.height() / rows,
       columns,
-      rows
+      rows,
+      random ? 1 : 0
     )
   }
   const kind = typeof sprite === 'string' ? sprite : 'image'
@@ -151,11 +189,12 @@ export function Particles({
   system,
   sprite = 'circle',
   additive = false,
+  shine = 0,
   camera,
 }: ParticlesProps) {
   const paint = useMemo(
-    () => particlePaint(system, sprite, additive),
-    [system, sprite, additive]
+    () => particlePaint(system, sprite, additive, shine),
+    [system, sprite, additive, shine]
   )
   const empty = useMemo(() => createPicture(() => {}), [])
   const picture = useSharedValue(empty)

@@ -57,6 +57,8 @@ std::vector<::particle::ColorStop> colors(const std::vector<NativeColorStop>& st
   e.stretch = static_cast<float>(n.stretch);
   e.tumble = n.tumble;
   e.axis = vec3(n.axis);
+  e.glide = static_cast<float>(std::clamp(n.glide, 0.0, 1.0));
+  e.variants = static_cast<int>(std::clamp(n.variants, 1.0, 64.0));
   for (const auto& f : n.forces) {
     e.forces.push_back({vec3(f.position), static_cast<float>(f.pull), static_cast<float>(f.swirl), vec3(f.axis),
                         static_cast<float>(f.radius), static_cast<float>(f.absorb)});

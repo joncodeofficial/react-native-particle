@@ -41,6 +41,7 @@ class ParticleSystem {
   static constexpr int kTableSize = 256;
   static constexpr int kChunk = 1024;  // particles a thread takes at a time
   static constexpr int kMaxTints = 16;
+  static constexpr int kLightLevels = 32;
 
   explicit ParticleSystem(int capacity, uint32_t seed = 1);
 
@@ -102,6 +103,8 @@ class ParticleSystem {
   void move(const Frame& frame, int chunk, int from, int to);
   void applyForce(const Force& force, float dt, int from, int to);
   void applyFlow(float dt, int from, int to);
+  bool gliding() const { return _pose == Pose::Tumbled && _effect.glide > 0; }
+  void glide(float dt, int from, int to);
   template <bool Turbulent> void integrate(const Frame& frame, int chunk, int from, int to);
   // Output.cpp
   void write(const Frame& frame, int from, int to);

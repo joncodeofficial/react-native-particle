@@ -87,6 +87,7 @@ static const Kind kKinds[] = {
     {"turning", [](Effect& e) { e.spin = {-5, 5}; }},
     {"stretched", [](Effect& e) { e.stretch = 0.1f; }},
     {"tumbling", [](Effect& e) { e.spin = {-5, 5}, e.tumble = true; }},
+    {"gliding", [](Effect& e) { e.spin = {-5, 5}, e.tumble = true, e.glide = 0.8f; }},
     {"sorted", [](Effect& e) { e.sorted = true; }},
 };
 

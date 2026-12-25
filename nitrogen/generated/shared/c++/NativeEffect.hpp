@@ -84,13 +84,15 @@ namespace margelo::nitro::particle {
     double stretch     SWIFT_PRIVATE;
     bool tumble     SWIFT_PRIVATE;
     NativeVec3 axis     SWIFT_PRIVATE;
+    double glide     SWIFT_PRIVATE;
+    double variants     SWIFT_PRIVATE;
     std::vector<NativeForce> forces     SWIFT_PRIVATE;
     NativeFlow flow     SWIFT_PRIVATE;
     bool sorted     SWIFT_PRIVATE;
 
   public:
     NativeEffect() = default;
-    explicit NativeEffect(bool flat, NativeShape shape, NativePlane plane, double radius, NativeVec3 box, NativeRange life, NativeRange velocityX, NativeRange velocityY, NativeRange velocityZ, NativeRange speed, NativeVec3 gravity, double drag, NativeVec3 turbulence, NativeRange size, std::vector<NativeSizeStop> sizeOverLife, std::vector<NativeColorStop> colorOverLife, std::vector<NativeColorStop> tints, NativeRange rotation, NativeRange spin, double stretch, bool tumble, NativeVec3 axis, std::vector<NativeForce> forces, NativeFlow flow, bool sorted): flat(flat), shape(shape), plane(plane), radius(radius), box(box), life(life), velocityX(velocityX), velocityY(velocityY), velocityZ(velocityZ), speed(speed), gravity(gravity), drag(drag), turbulence(turbulence), size(size), sizeOverLife(sizeOverLife), colorOverLife(colorOverLife), tints(tints), rotation(rotation), spin(spin), stretch(stretch), tumble(tumble), axis(axis), forces(forces), flow(flow), sorted(sorted) {}
+    explicit NativeEffect(bool flat, NativeShape shape, NativePlane plane, double radius, NativeVec3 box, NativeRange life, NativeRange velocityX, NativeRange velocityY, NativeRange velocityZ, NativeRange speed, NativeVec3 gravity, double drag, NativeVec3 turbulence, NativeRange size, std::vector<NativeSizeStop> sizeOverLife, std::vector<NativeColorStop> colorOverLife, std::vector<NativeColorStop> tints, NativeRange rotation, NativeRange spin, double stretch, bool tumble, NativeVec3 axis, double glide, double variants, std::vector<NativeForce> forces, NativeFlow flow, bool sorted): flat(flat), shape(shape), plane(plane), radius(radius), box(box), life(life), velocityX(velocityX), velocityY(velocityY), velocityZ(velocityZ), speed(speed), gravity(gravity), drag(drag), turbulence(turbulence), size(size), sizeOverLife(sizeOverLife), colorOverLife(colorOverLife), tints(tints), rotation(rotation), spin(spin), stretch(stretch), tumble(tumble), axis(axis), glide(glide), variants(variants), forces(forces), flow(flow), sorted(sorted) {}
 
   public:
     friend bool operator==(const NativeEffect& lhs, const NativeEffect& rhs) = default;
@@ -128,6 +130,8 @@ namespace margelo::nitro {
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "stretch"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "tumble"))),
         JSIConverter<margelo::nitro::particle::NativeVec3>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "axis"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "glide"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "variants"))),
         JSIConverter<std::vector<margelo::nitro::particle::NativeForce>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "forces"))),
         JSIConverter<margelo::nitro::particle::NativeFlow>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "flow"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sorted")))
@@ -157,6 +161,8 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "stretch"), JSIConverter<double>::toJSI(runtime, arg.stretch));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "tumble"), JSIConverter<bool>::toJSI(runtime, arg.tumble));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "axis"), JSIConverter<margelo::nitro::particle::NativeVec3>::toJSI(runtime, arg.axis));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "glide"), JSIConverter<double>::toJSI(runtime, arg.glide));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "variants"), JSIConverter<double>::toJSI(runtime, arg.variants));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "forces"), JSIConverter<std::vector<margelo::nitro::particle::NativeForce>>::toJSI(runtime, arg.forces));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "flow"), JSIConverter<margelo::nitro::particle::NativeFlow>::toJSI(runtime, arg.flow));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "sorted"), JSIConverter<bool>::toJSI(runtime, arg.sorted));
@@ -192,6 +198,8 @@ namespace margelo::nitro {
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "stretch")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "tumble")))) return false;
       if (!JSIConverter<margelo::nitro::particle::NativeVec3>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "axis")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "glide")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "variants")))) return false;
       if (!JSIConverter<std::vector<margelo::nitro::particle::NativeForce>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "forces")))) return false;
       if (!JSIConverter<margelo::nitro::particle::NativeFlow>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "flow")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sorted")))) return false;

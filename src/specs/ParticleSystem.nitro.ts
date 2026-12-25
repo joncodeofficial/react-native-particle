@@ -67,6 +67,8 @@ export interface NativeEffect {
   stretch: number
   tumble: boolean
   axis: NativeVec3
+  glide: number
+  variants: number
   forces: NativeForce[]
   flow: NativeFlow
   sorted: boolean
@@ -134,6 +136,8 @@ export interface ParticleSystem extends HybridObject<{
   /**
    * With each corner, 2 floats: `2 * tint + u` and `2 * life + v`, with `u`, `v` from 0 to 1 across the particle and
    * `life` from 0 to 255: its colour is the texel (life, tint) of `colorTable`.
+   * If the effect has `variants`, `tint` has 16 times the chosen one besides. If it has `tumble`, `life` has 256 times
+   * the light on it besides, from 0 to 31.
    */
   readonly corners: ArrayBuffer
   /** The colours along the life: 256 RGBA texels (8 bits, not premultiplied) for each tint. */

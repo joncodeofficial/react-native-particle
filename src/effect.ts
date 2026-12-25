@@ -79,8 +79,12 @@ export interface Effect {
   spin?: Range
   /** Drawn along its way, longer by what it travels in these seconds. Instead of `rotation`. */
   stretch?: number
-  /** 3D: `rotation` and `spin` go round this axis, instead of facing the camera. `true`: each particle its own. */
+  /** `rotation` and `spin` go round this axis in 3D, instead of flat. `true`: each particle its own. */
   tumble?: boolean | Partial<NativeVec3>
+  /** With `tumble`, how little `drag` brakes it edge-on, from 0 to 1: paper that slides from side to side. */
+  glide?: number
+  /** Pictures to choose from: each particle takes one of this many. For a `random` sheet. */
+  variants?: number
   /** 3D: draws the far ones first, for particles that cover each other. It needs the camera. */
   sorted?: boolean
 }
@@ -163,6 +167,8 @@ export function toNative(effect: Effect): NativeEffect {
     stretch: effect.stretch ?? 0,
     tumble: tumble !== false,
     axis: vec3(typeof tumble === 'object' ? tumble : {}),
+    glide: effect.glide ?? 0,
+    variants: effect.variants ?? 1,
     forces:
       effect.forces?.map((force) => ({
         position: vec3(force.position),

@@ -423,6 +423,49 @@ static void tumbling() {
   CHECK(std::abs(turns[0].x() - turns[1].x()) > 1e-4f);
 }
 
+// A plate that looks along y: the air brakes it whole along y, and not at all along x.
+static void gliding() {
+  Effect e;
+  e.life = {100, 100};
+  e.velocityX = {3, 3};
+  e.velocityY = {3, 3};
+  e.drag = 2;
+  e.tumble = true;
+  e.axis = Vec3(1, 0, 0);
+  e.rotation = {1.5707963f, 1.5707963f};
+  e.glide = 1;
+  ParticleSystem s(5);
+  s.setEffect(e);
+  s.burst(5, {});
+  std::vector<Instance> out(5);
+  s.update(0.5f, out.data());
+  CHECK(near(out[4].x, 1.5f, 1e-3f) && near(out[4].y, 1.5f * std::exp(-1.0f), 1e-3f) && out[4].z == 0);
+}
+
+// What `corners` has besides: the chosen picture and the light.
+static void packing() {
+  Effect e;
+  e.life = {100, 100};
+  e.variants = 5;
+  e.tints = {{0, 1, 1, 1, 1}, {0, 1, 0, 0, 1}, {0, 0, 1, 0, 1}};
+  e.tumble = true;
+  const int n = 2000;
+  ParticleSystem s(n);
+  s.setEffect(e);
+  s.burst(n, {});
+  std::vector<float> p(n * kTriangleFloats), c(p);
+  s.update(0, p.data(), c.data(), nullptr);
+  int seen[5][3] = {};
+  for (int i = 0; i < n; i++) {
+    const int cell = static_cast<int>(c[i * kTriangleFloats] / 2), row = static_cast<int>(c[i * kTriangleFloats + 1] / 2);
+    CHECK(cell / 16 < 5 && cell % 16 < 3 && row % 256 == 0);
+    // Not turned yet: it faces the viewer, with the light at 0.8 / sqrt(1.09) of the most.
+    CHECK(row / 256 == 23);
+    seen[cell / 16][cell % 16]++;
+  }
+  for (const auto& tints : seen) for (int count : tints) CHECK(count > 80 && count < 190);
+}
+
 static void sorting() {
   const Camera cam{Mat4::perspective(1, 1, 0.1f, 100) * Mat4::lookAt(Vec3(0, 0, 20), Vec3(), Vec3(0, 1, 0)), 100, 100};
   Effect e;
@@ -512,6 +555,8 @@ int main() {
   flows();
   throwing();
   tumbling();
+  gliding();
+  packing();
   sorting();
   camera();
   threadsChangeNothing();

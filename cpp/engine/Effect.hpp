@@ -63,6 +63,8 @@ struct Effect {
   float stretch = 0;  // drawn along its way, longer by what it travels in these seconds; instead of its rotation
   bool tumble = false;  // rotation and spin go round an axis in 3D, instead of facing the camera
   Vec3 axis;  // that one; 0, 0, 0: each its own at random
+  float glide = 0;  // with tumble, how much less drag brakes them edge-on than face-on, from 0 to 1
+  int variants = 1;  // pictures to choose from: each particle takes one
 
   std::vector<Force> forces;
   Flow flow;

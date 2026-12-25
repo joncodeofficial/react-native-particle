@@ -292,7 +292,9 @@ int ParticleSystem::run(Frame frame, float dt) {
   }
   frame.system = this;
   frame.dt = dt;
-  frame.keep = std::exp(-_effect.drag * dt);
+  // Gliding, this is what brakes edge-on; `glide` does the rest.
+  const float edge = gliding() ? 1 - _effect.glide : 1;
+  frame.keep = std::exp(-_effect.drag * edge * dt);
   const auto job = [](void* context, int chunk) {
     const Frame& f = *static_cast<const Frame*>(context);
     ParticleSystem& s = *f.system;

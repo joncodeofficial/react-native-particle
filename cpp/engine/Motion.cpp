@@ -115,12 +115,32 @@ template <bool Turbulent> void ParticleSystem::integrate(const Frame& frame, int
   }
 }
 
+// Paper: the air brakes it more across its face, so it slides to wherever it leans.
+void ParticleSystem::glide(float dt, int from, int to) {
+  const float *axisX = field(AxisX), *axisY = field(AxisY), *axisZ = field(AxisZ), *rotation = field(Rotation);
+  float *vx = field(VX), *vy = field(VY), *vz = field(VZ);
+  const F4 lost = set(std::exp(-_effect.drag * _effect.glide * dt) - 1), depth = set(_effect.flat ? 0.0f : 1.0f);
+  for (int i = from; i < to; i += 4) {
+    F4 s, c;
+    sinCos(load(rotation + i), s, c);
+    const Arrow face = faceOf({load(axisX + i), load(axisY + i), load(axisZ + i)}, s, c);
+    const F4 x = load(vx + i), y = load(vy + i), z = load(vz + i);
+    const F4 change = mulAdd(x, face.x, mulAdd(y, face.y, z * face.z)) * lost;
+    store(vx + i, mulAdd(face.x, change, x));
+    store(vy + i, mulAdd(face.y, change, y));
+    store(vz + i, mulAdd(face.z * depth, change, z));
+  }
+}
+
 void ParticleSystem::move(const Frame& frame, int chunk, int from, int to) {
   for (const Force& force : _effect.forces) {
     applyForce(force, frame.dt, from, to);
   }
   if (_effect.flow.strength != 0) {
     applyFlow(frame.dt, from, to);
+  }
+  if (gliding()) {
+    glide(frame.dt, from, to);
   }
   if (dot(_effect.turbulence, _effect.turbulence) > 0) {
     integrate<true>(frame, chunk, from, to);

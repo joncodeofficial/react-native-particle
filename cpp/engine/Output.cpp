@@ -7,10 +7,8 @@ namespace particle {
 
 namespace {
 
-// Four vectors.
-struct Arrow {
-  F4 x, y, z;
-};
+// Where the light of the pieces that tumble comes from: above, to a side and before them. In 2D, Y goes down.
+const Vec3 kLight = normalize(Vec3(0.3f, 0.6f, 0.8f)), kFlatLight = normalize(Vec3(-0.3f, -0.6f, 0.8f));
 
 }  // namespace
 
@@ -87,12 +85,20 @@ void ParticleSystem::writeTriangles(const Frame& frame, int from, int to) {
     // Pixels a unit takes, one unit away: the length of the matrix's row for y.
     focal = set(std::sqrt(v[1] * v[1] + v[5] * v[5] + v[9] * v[9]) * camera.height * 0.5f);
   }
+  const Vec3 light = (_effect.flat ? kFlatLight : kLight) * static_cast<float>(kLightLevels - 1);
+  const F4 lx = splat<0>(light.v), ly = splat<1>(light.v), lz = splat<2>(light.v);
+  const F4 variants = set(static_cast<float>(_effect.variants)), levels = set(static_cast<float>(kTableSize));
   // u, v of the corners of the two triangles: 0 1 2, 0 2 3.
   static const float kCorner[3][4] = {{0, 0, 1, 0}, {1, 1, 0, 0}, {1, 1, 0, 1}};
   const F4 corner[3] = {load(kCorner[0]), load(kCorner[1]), load(kCorner[2])};
   for (int i = from; i < to; i += 4) {
     const U4 at = toInt(min(load(age + i), one) * rows);
-    const F4 row = toFloat(at), tint = toFloat(toInt(load(own + i) * tints));
+    const F4 chosen = load(own + i) * tints;
+    F4 row = toFloat(at), tint = toFloat(toInt(chosen));
+    if (_effect.variants > 1) {
+      // What is left of its random number, once its tint is taken.
+      tint = mulAdd(toFloat(toInt((chosen - tint) * variants)), set(static_cast<float>(kMaxTints)), tint);
+    }
     F4 x = load(px + i), y = load(py + i), h = load(size + i) * scales(at) * half;
     // From the centre to the middle of two sides: `a`, where u goes, and `b`, where v goes.
     Arrow a{h, zero, zero}, b{zero, h, zero};
@@ -112,6 +118,9 @@ void ParticleSystem::writeTriangles(const Frame& frame, int from, int to) {
       const F4 nx = load(axisX + i), ny = load(axisY + i), nz = load(axisZ + i), t = one - c;
       a = {mulAdd(t * nx, nx, c) * h, mulAdd(t * nx, ny, s * nz) * h, (t * nx * nz - s * ny) * h};
       b = {(t * nx * ny - s * nz) * h, mulAdd(t * ny, ny, c) * h, mulAdd(t * ny, nz, s * nx) * h};
+      const Arrow face = faceOf({nx, ny, nz}, s, c);
+      const F4 lit = mulAdd(face.x, lx, mulAdd(face.y, ly, face.z * lz));
+      row = mulAdd(toFloat(toInt(max(lit, zero - lit))), levels, row);  // the same on both sides
     }
     if (Projected) {
       const F4 z = load(pz + i);
