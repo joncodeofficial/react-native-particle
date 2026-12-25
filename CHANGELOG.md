@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.3.0](https://github.com/joncodeofficial/react-native-particle/compare/v2.2.0...v2.3.0) (2026-12-25)
+
+### Features
+
+* rectangle sprites, and an event when particles are born ([ccc8b1f](https://github.com/joncodeofficial/react-native-particle/commit/ccc8b1f860022832d78918461cedb1d737e4c9ae))
+
+### Documentation
+
+* shapes and onBirth ([f3f1e0f](https://github.com/joncodeofficial/react-native-particle/commit/f3f1e0f12aadde0445be23355e391a1756d44e79))
+
 ## [2.2.0](https://github.com/joncodeofficial/react-native-particle/compare/v2.1.0...v2.2.0) (2026-12-25)
 
 ### Features
