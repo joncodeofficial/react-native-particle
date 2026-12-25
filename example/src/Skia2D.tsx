@@ -8,12 +8,13 @@ import {
 import { createParticleSystem } from 'react-native-particle';
 import { Particles } from 'react-native-particle/skia';
 import { Canvas } from 'react-native-skia';
+import { scheduleOnUI } from 'react-native-worklets';
 import { Chips } from './Chips';
 import { Meter } from './Meter';
 import { flat, type Demo } from './effects';
 
-// The demo's own system first, then those that take what it throws.
-function createSystems(demo: Demo, x: number, y: number) {
+// The demo's own system first, then what goes over it and what takes its throws.
+function createLayers(demo: Demo, x: number, y: number) {
   const main = createParticleSystem(demo.effect, {
     ...demo.options,
     position: { x, y },
@@ -21,24 +22,48 @@ function createSystems(demo: Demo, x: number, y: number) {
   if (demo.magnet) {
     main.moveForce(0, x, y);
   }
-  const children = (demo.throws ?? []).map(thrown => {
-    const system = createParticleSystem(thrown.effect, thrown.options);
-    if (thrown.when === 'atDeath') {
-      main.throwAtDeath(system, thrown.count, thrown.inherit);
-    } else {
-      main.throwAlong(system, thrown.count, thrown.inherit);
+  const over = (demo.over ?? []).map(({ effect, options, look, burst }) => ({
+    system: createParticleSystem(effect, options),
+    look,
+    burst,
+  }));
+  const thrown = (demo.throws ?? []).map(
+    ({ effect, options, look, when, count, inherit }) => {
+      const system = createParticleSystem(effect, options);
+      if (when === 'atDeath') {
+        main.throwAtDeath(system, count, inherit);
+      } else {
+        main.throwAlong(system, count, inherit);
+      }
+      return { system, look, burst: undefined };
+    },
+  );
+  return [
+    { system: main, look: demo.look, burst: demo.burst },
+    ...over,
+    ...thrown,
+  ];
+}
+
+// On the UI thread, so that all of them start in the same frame.
+function burstAll(
+  layers: ReturnType<typeof createLayers>,
+  x: number,
+  y: number,
+) {
+  const bursts = layers.map(({ system, burst = 0 }) => ({ system, burst }));
+  scheduleOnUI(() => {
+    'worklet';
+    for (const { system, burst } of bursts) {
+      system.burst(burst, x, y);
     }
-    return { system, look: thrown.look };
   });
-  return [{ system: main, look: demo.look }, ...children];
 }
 
 function Stage({ demo }: { demo: Demo }) {
   const { width, height } = useWindowDimensions();
   const { burst, magnet } = demo;
-  const [layers] = useState(() =>
-    createSystems(demo, width / 2, height * 0.55),
-  );
+  const [layers] = useState(() => createLayers(demo, width / 2, height * 0.55));
   const system = layers[0]!.system;
 
   useEffect(() => {
@@ -46,15 +71,15 @@ function Stage({ demo }: { demo: Demo }) {
       return;
     }
     const show = () =>
-      system.burst(
-        burst,
+      burstAll(
+        layers,
         width * (0.2 + Math.random() * 0.6),
         height * (0.25 + Math.random() * 0.35),
       );
     show();
     const timer = setInterval(show, 1100);
     return () => clearInterval(timer);
-  }, [system, burst, width, height]);
+  }, [layers, burst, width, height]);
 
   const touch = ({ nativeEvent }: GestureResponderEvent) => {
     const { locationX: x, locationY: y } = nativeEvent;
@@ -62,7 +87,7 @@ function Stage({ demo }: { demo: Demo }) {
     if (magnet) {
       system.moveForce(0, x, y);
     } else if (burst) {
-      system.burst(burst, x, y);
+      burstAll(layers, x, y);
     }
   };
   const drag = ({ nativeEvent }: GestureResponderEvent) => {

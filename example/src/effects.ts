@@ -1,6 +1,6 @@
 import type { Effect, SystemOptions } from 'react-native-particle';
 import type { ParticlesProps } from 'react-native-particle/skia';
-import { PAPERS, explosion, papers } from './sheets';
+import { PAPERS, chunks, firePuffs, flash, papers, smokePuffs } from './sheets';
 
 export interface Demo {
   name: string;
@@ -11,6 +11,8 @@ export interface Demo {
   burst?: number;
   /** Its first force follows the finger, instead of the emitter. */
   magnet?: boolean;
+  /** More layers, drawn over it, that burst with it. */
+  over?: Omit<Demo, 'name'>[];
   /** What its particles throw. */
   throws?: (Omit<Demo, 'name'> & {
     when: 'atDeath' | 'along';
@@ -27,6 +29,111 @@ const PARTY = [
   '#b388ff',
   '#ff9f1c',
 ];
+
+const INK = '#211c33';
+
+const smokeBall: Effect = {
+  shape: { type: 'disc', radius: 20 },
+  life: [0.7, 1.25],
+  speed: [150, 520],
+  gravity: { y: -90 },
+  drag: 4.5,
+  size: [50, 105],
+  sizeOverLife: [
+    [0, 0.2],
+    [0.12, 1.08],
+    [0.2, 1],
+    [0.55, 0.95],
+    [1, 0.35],
+  ],
+};
+
+const fireBall: Effect = {
+  ...smokeBall,
+  life: [0.4, 0.75],
+  speed: [40, 330],
+  size: [60, 110],
+  colorOverLife: [
+    [0, '#fffbe0'],
+    [0.2, '#ffe04d'],
+    [0.5, '#ff9a2e'],
+    [0.85, '#f0483e'],
+  ],
+};
+
+// The same balls (same seed) in ink and a bit larger: behind the others, one outline for all.
+const inOutline = (effect: Effect): Effect => ({
+  ...effect,
+  size: (effect.size as [number, number]).map(size => size + 7) as [
+    number,
+    number,
+  ],
+  colorOverLife: [INK],
+});
+
+/** Cartoon, by layers. */
+const explosion: Demo = {
+  name: 'Explosion',
+  effect: inOutline(smokeBall),
+  options: { capacity: 100, seed: 1 },
+  look: { sprite: smokePuffs },
+  burst: 20,
+  over: [
+    {
+      effect: inOutline(fireBall),
+      options: { capacity: 80, seed: 2 },
+      look: { sprite: firePuffs },
+      burst: 14,
+    },
+    {
+      effect: smokeBall,
+      options: { capacity: 100, seed: 1 },
+      look: { sprite: smokePuffs },
+      burst: 20,
+    },
+    {
+      effect: fireBall,
+      options: { capacity: 80, seed: 2 },
+      look: { sprite: firePuffs },
+      burst: 14,
+    },
+    {
+      effect: {
+        life: [0.7, 1.2],
+        speed: [250, 900],
+        velocity: { y: [-420, -80] },
+        gravity: { y: 1500 },
+        drag: 0.8,
+        size: [22, 42],
+        sizeOverLife: [
+          [0, 1],
+          [0.75, 1],
+          [1, 0],
+        ],
+        tints: ['#ff6b4a', '#ffd23f', '#8f8aa8', '#5d5775'],
+        rotation: [0, 360],
+        spin: [-720, 720],
+        tumble: true,
+        variants: 3,
+      },
+      options: { capacity: 80 },
+      look: { sprite: chunks, shine: 0.4 },
+      burst: 14,
+    },
+    {
+      effect: {
+        life: 0.16,
+        size: 300,
+        sizeOverLife: [0.35, 1, 0.9],
+        colorOverLife: ['#ffffff', '#fff3a0'],
+        rotation: [0, 360],
+      },
+      options: { capacity: 8 },
+      look: { sprite: flash },
+      burst: 1,
+    },
+  ],
+};
 
 /** In pixels. */
 export const flat: Demo[] = [
@@ -248,18 +355,7 @@ export const flat: Demo[] = [
     look: { sprite: 'soft', additive: true },
     magnet: true,
   },
-  {
-    name: 'Explosion',
-    effect: {
-      shape: { type: 'disc', radius: 30 },
-      life: [0.6, 0.8],
-      size: [190, 260],
-      rotation: [0, 360],
-    },
-    options: { capacity: 60 },
-    look: { sprite: explosion },
-    burst: 2,
-  },
+  explosion,
 ];
 
 /** In metres, Y up. */
