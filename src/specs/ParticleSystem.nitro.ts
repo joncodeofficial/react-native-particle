@@ -99,6 +99,8 @@ export interface ParticleEvent {
 }
 
 export interface ParticleEvents {
+  /** By `rate`, `burst` or thrown by another system. */
+  births: ParticleEvent
   deaths: ParticleEvent
   /** On the effect's `grounds`, each time one lands: not while it rests or slides. */
   touches: ParticleEvent
@@ -152,8 +154,8 @@ export interface ParticleSystem extends HybridObject<{
   throwAlong(child: ParticleSystem, rate: number, inherit?: number): void
 
   /**
-   * What has happened since the last call, for a sound or a tremor. In Skia, `onDeath` and `onTouch` of `<Particles>`
-   * call it: do not mix them.
+   * What has happened since the last call, for a sound or a tremor. In Skia, `onBirth`, `onDeath` and `onTouch` of
+   * `<Particles>` call it: do not mix them.
    */
   takeEvents(): ParticleEvents
 

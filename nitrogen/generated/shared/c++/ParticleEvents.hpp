@@ -40,12 +40,13 @@ namespace margelo::nitro::particle {
    */
   struct ParticleEvents final {
   public:
+    ParticleEvent births     SWIFT_PRIVATE;
     ParticleEvent deaths     SWIFT_PRIVATE;
     ParticleEvent touches     SWIFT_PRIVATE;
 
   public:
     ParticleEvents() = default;
-    explicit ParticleEvents(ParticleEvent deaths, ParticleEvent touches): deaths(deaths), touches(touches) {}
+    explicit ParticleEvents(ParticleEvent births, ParticleEvent deaths, ParticleEvent touches): births(births), deaths(deaths), touches(touches) {}
 
   public:
     friend bool operator==(const ParticleEvents& lhs, const ParticleEvents& rhs) = default;
@@ -61,12 +62,14 @@ namespace margelo::nitro {
     static inline margelo::nitro::particle::ParticleEvents fromJSI(jsi::Runtime& runtime, const jsi::Value& arg) {
       jsi::Object obj = arg.asObject(runtime);
       return margelo::nitro::particle::ParticleEvents(
+        JSIConverter<margelo::nitro::particle::ParticleEvent>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "births"))),
         JSIConverter<margelo::nitro::particle::ParticleEvent>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "deaths"))),
         JSIConverter<margelo::nitro::particle::ParticleEvent>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "touches")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::particle::ParticleEvents& arg) {
       jsi::Object obj(runtime);
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "births"), JSIConverter<margelo::nitro::particle::ParticleEvent>::toJSI(runtime, arg.births));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "deaths"), JSIConverter<margelo::nitro::particle::ParticleEvent>::toJSI(runtime, arg.deaths));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "touches"), JSIConverter<margelo::nitro::particle::ParticleEvent>::toJSI(runtime, arg.touches));
       return obj;
@@ -79,6 +82,7 @@ namespace margelo::nitro {
       if (!nitro::isPlainObject(runtime, obj)) {
         return false;
       }
+      if (!JSIConverter<margelo::nitro::particle::ParticleEvent>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "births")))) return false;
       if (!JSIConverter<margelo::nitro::particle::ParticleEvent>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "deaths")))) return false;
       if (!JSIConverter<margelo::nitro::particle::ParticleEvent>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "touches")))) return false;
       return true;

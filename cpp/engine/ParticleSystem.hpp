@@ -60,6 +60,7 @@ struct Event {
 };
 
 struct Events {
+  Event births;
   Event deaths;
   Event touches;  // of a ground, landing on it: neither resting nor sliding
 };

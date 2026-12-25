@@ -40,6 +40,15 @@ export interface SpriteSheet {
   random?: boolean
 }
 
+/**
+ * Its proportions: the longer side is the particle's size. With the effect's `stretch`, `width` goes along its way:
+ * `{ width: 5, height: 1 }` is a line.
+ */
+export interface Rectangle {
+  width: number
+  height: number
+}
+
 /** Draws a sheet: `draw` is called for each picture, from 0, in a square of `side` pixels. */
 export function createSpriteSheet(
   count: number,
@@ -63,7 +72,8 @@ export function createSpriteSheet(
 /**
  * What each particle looks like. An image is multiplied by its colour, and its longer side is the particle's size.
  */
-export type Sprite = 'circle' | 'soft' | 'square' | Picture | SpriteSheet
+export type Sprite =
+  'circle' | 'soft' | 'square' | Rectangle | Picture | SpriteSheet
 
 export interface ParticlesProps {
   system: ParticleSystem
@@ -75,7 +85,9 @@ export interface ParticlesProps {
   shine?: number
   /** For 3D effects. */
   camera?: SharedValue<Camera>
-  /** At most once a frame, if some have died in it: a pop. On the JS thread, or on the UI thread if it is a worklet. */
+  /** At most once a frame, if some have been born: a rocket's launch. On the JS thread, or on the UI thread if it is a worklet. */
+  onBirth?: (event: ParticleEvent) => void
+  /** The same, if some have died: a pop. */
   onDeath?: (event: ParticleEvent) => void
   /** The same, if some have landed on one of the effect's `grounds`: `speed` is how hard. */
   onTouch?: (event: ParticleEvent) => void
@@ -90,6 +102,7 @@ const SPRITES = {
   circle: 'half4(1 - smoothstep(0.86, 1.0, length(uv * 2 - 1)))',
   soft: 'half4(pow(max(1 - length(uv * 2 - 1), 0), 2))',
   square: 'half4(1)',
+  rectangle: 'half4(rectangle(uv))',
   image: 'picture(chosen, life / 256, uv)',
 }
 
@@ -107,12 +120,24 @@ const PICTURE = `
     return sprite.eval(place * size + clamp(at, float2(0.5), size - 0.5)) * inside.x * inside.y;
   }`
 
+// `sides` are shares of the particle. Smooth at the edge, or a thin one would look like a saw.
+const RECTANGLE = `
+  uniform float2 sides;
+  float rectangle(float2 uv) {
+    float2 inside = clamp((sides * 0.5 - abs(uv - 0.5)) / (0.1 * min(sides.x, sides.y)), 0, 1);
+    return inside.x * inside.y;
+  }`
+
+const NEEDS: Partial<Record<keyof typeof SPRITES, string>> = {
+  rectangle: RECTANGLE,
+  image: PICTURE,
+}
+
 function particleShader(kind: keyof typeof SPRITES) {
-  const image = kind === 'image'
   const effect = Skia.RuntimeEffect.Make(`
     uniform shader colors;
     uniform float shine;
-    ${image ? PICTURE : ''}
+    ${NEEDS[kind] ?? ''}
     half4 main(float2 corner) {
       // Half a unit of room on each side: at the edge, uv goes a bit past 0 and 1 and must not jump to another cell.
       float2 cell = floor((corner + 0.5) / 2);
@@ -132,9 +157,18 @@ function particleShader(kind: keyof typeof SPRITES) {
   return effect
 }
 
+// An SkImage has a width too, but it is a function.
+function isRectangle(sprite: Sprite): sprite is Rectangle {
+  return (
+    typeof sprite === 'object' &&
+    'width' in sprite &&
+    typeof sprite.width === 'number'
+  )
+}
+
 // The picture of a sprite, on its own or in a sheet, and what it takes to load it.
 function pictureOf(sprite: Sprite) {
-  if (typeof sprite === 'string') {
+  if (typeof sprite === 'string' || isRectangle(sprite)) {
     return null
   }
   const sheet: SpriteSheet =
@@ -188,6 +222,10 @@ function particlePaint(
   const sheet = pictureOf(sprite)?.sheet
   const children = [colorShader(system)]
   const uniforms = [shine]
+  if (isRectangle(sprite)) {
+    const longer = Math.max(sprite.width, sprite.height)
+    uniforms.push(sprite.width / longer, sprite.height / longer)
+  }
   if (sheet) {
     if (!image) {
       return null
@@ -208,7 +246,12 @@ function particlePaint(
       random ? 1 : 0
     )
   }
-  const kind = typeof sprite === 'string' ? sprite : 'image'
+  const kind =
+    typeof sprite === 'string'
+      ? sprite
+      : isRectangle(sprite)
+        ? 'rectangle'
+        : 'image'
   const paint = Skia.Paint()
   paint.setShader(
     particleShader(kind).makeShaderWithChildren(uniforms, children)
@@ -263,6 +306,7 @@ export function Particles({
   additive = false,
   shine = 0,
   camera,
+  onBirth,
   onDeath,
   onTouch,
 }: ParticlesProps) {
@@ -276,8 +320,9 @@ export function Particles({
   useFrameCallback(({ timeSincePreviousFrame }) => {
     const dt = Math.min((timeSincePreviousFrame ?? 0) / 1000, LONGEST_FRAME)
     picture.value = drawFrame(system, paint, dt, camera?.value)
-    if (onDeath || onTouch) {
-      const { deaths, touches } = system.takeEvents()
+    if (onBirth || onDeath || onTouch) {
+      const { births, deaths, touches } = system.takeEvents()
+      tell(onBirth, births)
       tell(onDeath, deaths)
       tell(onTouch, touches)
     }

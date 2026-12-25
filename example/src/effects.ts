@@ -411,6 +411,38 @@ export const flat: Demo[] = [
   },
   explosion,
   {
+    name: 'Speed',
+    effect: {
+      shape: { type: 'ring', radius: 150 },
+      life: [0.25, 0.5],
+      speed: [500, 1300],
+      size: [16, 34],
+      stretch: 0.07,
+      sizeOverLife: [0.3, 1],
+      colorOverLife: ['#ffffff00', '#ffffffdd', '#8fd3ff00'],
+    },
+    options: { capacity: 300, rate: 170 },
+    look: { sprite: { width: 5, height: 1 } },
+  },
+  {
+    name: 'Ribbons',
+    effect: {
+      life: [2.5, 4],
+      velocity: { x: [-240, 240], y: [-1500, -500] },
+      gravity: { y: 480 },
+      drag: 2.6,
+      size: [22, 40],
+      tints: ['#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0'],
+      rotation: [0, 360],
+      spin: [-520, 520],
+      tumble: true,
+      glide: 0.8,
+    },
+    options: { capacity: 600 },
+    look: { sprite: { width: 3, height: 1 }, shine: 1 },
+    burst: 90,
+  },
+  {
     name: 'Dash',
     effect: {
       life: [0.6, 0.75],

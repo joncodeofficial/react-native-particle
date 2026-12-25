@@ -127,6 +127,7 @@ Both are drawn as any other. Update the one that throws first, and keep a refere
 ```tsx
 <Particles
   system={bubbles}
+  onBirth={({ x, y }) => playBlow()}
   onDeath={({ count, x, y }) => playPop()}
   onTouch={({ count, speed }) => playHit(speed)} // landing on one of its grounds: how hard
 />
@@ -146,9 +147,19 @@ const camera = useDerivedValue(() => ({ viewProjection, width, height }))
 
 Additive particles do not need `sorted`; smoke and paper do.
 
+## Shapes
+
+`sprite` is `'circle'` unless told, `'soft'`, `'square'`, an image or a rectangle of any proportions, whose longer side is the particle's `size`:
+
+```tsx
+<Particles system={system} sprite={{ width: 2, height: 1 }} />
+```
+
+With the effect's `stretch`, `width` goes along its way: `{ width: 5, height: 1 }` is a speed line.
+
 ## Images
 
-`sprite` can be an image. It loads by itself, keeps its proportions (its longer side is the particle's `size`) and is multiplied by the particle's colour, which is white unless told:
+An image loads by itself, keeps its proportions (its longer side is the particle's `size`) and is multiplied by the particle's colour, which is white unless told:
 
 ```tsx
 <Particles system={system} sprite={require('./coin.png')} />
