@@ -22,6 +22,23 @@ struct ColorStop {
   float at, r, g, b, a;  // 0..1
 };
 
+// Acts on every particle nearer than `radius` (0: on all), less the farther it is.
+struct Force {
+  Vec3 position;
+  float pull = 0;  // acceleration towards it; negative, away
+  float swirl = 0;  // acceleration round `axis`
+  Vec3 axis{0, 0, 1};
+  float radius = 0;
+  float absorb = 0;  // those that come this near die
+};
+
+// Currents that change little by little from place to place and with time.
+struct Flow {
+  float strength = 0;  // acceleration
+  float size = 1;  // how far apart two whirls are
+  float speed = 0;  // times a second it goes through all its changes
+};
+
 // Everything that is the same for all the particles of a system. The units are the renderer's: pixels, metres...
 struct Effect {
   bool flat = true;  // 2D: born, thrown and moved on XY
@@ -43,6 +60,15 @@ struct Effect {
   std::vector<ColorStop> tints;  // each particle takes one, times its colour (`at` unused); empty: none
 
   Range rotation, spin;  // radians, radians a second
+  float stretch = 0;  // drawn along its way, longer by what it travels in these seconds; instead of its rotation
+  bool tumble = false;  // rotation and spin go round an axis in 3D, instead of facing the camera
+  Vec3 axis;  // that one; 0, 0, 0: each its own at random
+  float glide = 0;  // with tumble, how much less drag brakes them edge-on than face-on, from 0 to 1
+  int variants = 1;  // pictures to choose from: each particle takes one
+
+  std::vector<Force> forces;
+  Flow flow;
+  bool sorted = false;  // with a camera, the far ones first
 };
 
 }  // namespace particle

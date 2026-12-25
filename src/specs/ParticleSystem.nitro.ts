@@ -26,6 +26,21 @@ export interface NativeColorStop {
   a: number
 }
 
+export interface NativeForce {
+  position: NativeVec3
+  pull: number
+  swirl: number
+  axis: NativeVec3
+  radius: number
+  absorb: number
+}
+
+export interface NativeFlow {
+  strength: number
+  size: number
+  speed: number
+}
+
 export type NativeShape = 'point' | 'box' | 'disc' | 'ring' | 'ball' | 'shell'
 export type NativePlane = 'xy' | 'xz' | 'yz'
 
@@ -49,9 +64,17 @@ export interface NativeEffect {
   tints: NativeColorStop[]
   rotation: NativeRange
   spin: NativeRange
+  stretch: number
+  tumble: boolean
+  axis: NativeVec3
+  glide: number
+  variants: number
+  forces: NativeForce[]
+  flow: NativeFlow
+  sorted: boolean
 }
 
-/** Where 3D particles are seen from, for a 2D canvas. */
+/** Where 3D particles are seen from. */
 export interface Camera {
   /** 16 numbers by columns, as WebGPU and TypeGPU have them. */
   viewProjection: number[]
@@ -82,19 +105,39 @@ export interface ParticleSystem extends HybridObject<{
   /** `count` particles at once, or as many as fit. */
   burst(count: number, x: number, y: number, z?: number): void
   clear(): void
+  /** Puts one of the effect's `forces` somewhere else. */
+  moveForce(index: number, x: number, y: number, z?: number): void
 
-  /** One frame of `dt` seconds, for a GPU: writes `instances` and returns how many. */
-  updateInstances(dt: number): number
+  /**
+   * Each particle, when it dies, throws `count` of `child` where it was. They take `inherit` of its velocity: 0 unless
+   * told, 1 for all of it. Update this system before `child`, and keep `child`: this does not hold it.
+   */
+  throwAtDeath(child: ParticleSystem, count: number, inherit?: number): void
+  /** The same, `rate` a second along its way: a trail. */
+  throwAlong(child: ParticleSystem, rate: number, inherit?: number): void
+
+  /**
+   * One frame of `dt` seconds, for a GPU: writes `instances` (and `poses`) and returns how many.
+   * `camera` is only for `sorted` effects.
+   */
+  updateInstances(dt: number, camera?: Camera): number
   /** One frame of `dt` seconds, for a 2D canvas: writes `positions` and `corners` and returns how many particles. */
   updateTriangles(dt: number, camera?: Camera): number
 
   /** 32 bytes a particle, see `instanceLayout`. Always the same memory. */
   readonly instances: ArrayBuffer
+  /**
+   * 16 bytes a particle, see `poseLayout`. If the effect has `tumble`, its turn, a quaternion x, y, z, w. If it has
+   * `stretch`, x, y, z from its centre to its tip, besides its size, and a 0. Always the same memory.
+   */
+  readonly poses: ArrayBuffer
   /** Two triangles a particle: 6 corners of x, y floats. Always the same memory. */
   readonly positions: ArrayBuffer
   /**
    * With each corner, 2 floats: `2 * tint + u` and `2 * life + v`, with `u`, `v` from 0 to 1 across the particle and
    * `life` from 0 to 255: its colour is the texel (life, tint) of `colorTable`.
+   * If the effect has `variants`, `tint` has 16 times the chosen one besides. If it has `tumble`, `life` has 256 times
+   * the light on it besides, from 0 to 31.
    */
   readonly corners: ArrayBuffer
   /** The colours along the life: 256 RGBA texels (8 bits, not premultiplied) for each tint. */

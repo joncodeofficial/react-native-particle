@@ -24,6 +24,30 @@ export type Shape =
   /** 3D. `shell` is only its surface. */
   | { type: 'ball' | 'shell'; radius: number }
 
+/** Acts on the particles near a point. `system.moveForce` moves it. */
+export interface Force {
+  position?: Partial<NativeVec3>
+  /** Acceleration towards it. Negative, away. */
+  pull?: number
+  /** Acceleration round it, or round `axis` in 3D (Y unless told). */
+  swirl?: number
+  axis?: Partial<NativeVec3>
+  /** How far it reaches, less and less. Everywhere unless told. */
+  radius?: number
+  /** Particles that come this near die. */
+  absorb?: number
+}
+
+/** Currents that change little by little from place to place. */
+export interface Flow {
+  /** The most it accelerates, roughly. */
+  strength: number
+  /** How far apart two whirls are. */
+  size: number
+  /** Times a second the currents go through all their changes. 0 unless told: they stay. */
+  speed?: number
+}
+
 /** An effect, in the units of what draws it: pixels, metres... Times are seconds; angles, degrees. */
 export interface Effect {
   /** With depth. */
@@ -38,6 +62,9 @@ export interface Effect {
   gravity?: Partial<NativeVec3>
   /** Slows down: the speed left after a second is `exp(-drag)`. */
   drag?: number
+  forces?: readonly Force[]
+  /** For smoke and fire: neighbours go together. */
+  flow?: Flow
   /** A random push each frame: the most it accelerates, every way or by axis. */
   turbulence?: number | Partial<NativeVec3>
   /** Its side when `sizeOverLife` is 1. */
@@ -50,6 +77,16 @@ export interface Effect {
   rotation?: Range
   /** Degrees a second. */
   spin?: Range
+  /** Drawn along its way, longer by what it travels in these seconds. Instead of `rotation`. */
+  stretch?: number
+  /** `rotation` and `spin` go round this axis in 3D, instead of flat. `true`: each particle its own. */
+  tumble?: boolean | Partial<NativeVec3>
+  /** With `tumble`, how little `drag` brakes it edge-on, from 0 to 1: paper that slides from side to side. */
+  glide?: number
+  /** Pictures to choose from: each particle takes one of this many. For a `random` sheet. */
+  variants?: number
+  /** 3D: draws the far ones first, for particles that cover each other. It needs the camera. */
+  sorted?: boolean
 }
 
 const range = (r: Range = 0, scale = 1): NativeRange =>
@@ -100,7 +137,7 @@ const sizes = (curve?: Curve<number>): NativeSizeStop[] =>
 
 export function toNative(effect: Effect): NativeEffect {
   const shape = effect.shape ?? { type: 'point' }
-  const { turbulence = 0, velocity = {} } = effect
+  const { turbulence = 0, velocity = {}, tumble = false } = effect
   return {
     flat: !effect.is3D,
     shape: shape.type,
@@ -127,5 +164,21 @@ export function toNative(effect: Effect): NativeEffect {
     tints: effect.tints?.map((tint) => color(tint)) ?? [],
     rotation: range(effect.rotation, RADIANS),
     spin: range(effect.spin, RADIANS),
+    stretch: effect.stretch ?? 0,
+    tumble: tumble !== false,
+    axis: vec3(typeof tumble === 'object' ? tumble : {}),
+    glide: effect.glide ?? 0,
+    variants: effect.variants ?? 1,
+    forces:
+      effect.forces?.map((force) => ({
+        position: vec3(force.position),
+        pull: force.pull ?? 0,
+        swirl: force.swirl ?? 0,
+        axis: vec3(force.axis ?? { y: 1 }),
+        radius: force.radius ?? 0,
+        absorb: force.absorb ?? 0,
+      })) ?? [],
+    flow: { strength: 0, size: 1, speed: 0, ...effect.flow },
+    sorted: effect.sorted ?? false,
   }
 }

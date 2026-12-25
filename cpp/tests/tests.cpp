@@ -241,6 +241,252 @@ static void triangles() {
   CHECK(c[0] == 0 && c[1] == 2 * 127 && c[4] == 1 && c[5] == 2 * 127 + 1);
 }
 
+static void stretches() {
+  Effect e;
+  e.life = {1, 1};
+  e.size = {2, 2};
+  e.velocityX = {30, 30};
+  e.velocityY = {40, 40};
+  e.stretch = 0.2f;  // at 50 a second, 10 longer
+  ParticleSystem s(5);
+  s.setEffect(e);
+  s.burst(5, {});
+  std::vector<float> p(5 * kTriangleFloats), c(p);
+  s.update(0, p.data(), c.data(), nullptr);
+  // Its way is (0.6, 0.8): 6 ahead and behind, 1 to each side.
+  CHECK(near(p[0], -3.6f + 0.8f, 1e-4f) && near(p[1], -4.8f - 0.6f, 1e-4f));
+  CHECK(near(p[4], 3.6f - 0.8f, 1e-4f) && near(p[5], 4.8f + 0.6f, 1e-4f));
+  std::vector<Instance> out(5);
+  std::vector<Vec4> tips(5);
+  s.update(0, out.data(), tips.data());
+  for (const Vec4& tip : tips) CHECK(same(Vec3(tip.x(), tip.y(), tip.z()), Vec3(3, 4, 0)) && tip.w() == 0);
+  // Still: a square, as it was.
+  e.velocityX = e.velocityY = {0, 0};
+  ParticleSystem still(1);
+  still.setEffect(e);
+  still.burst(1, {});
+  still.update(0, p.data(), c.data(), nullptr);
+  CHECK(near(p[0], -1, 1e-5f) && near(p[1], -1, 1e-5f) && near(p[4], 1, 1e-5f) && near(p[5], 1, 1e-5f));
+}
+
+// Through the camera, the tip falls where the projection puts it.
+static void stretchesInDepth() {
+  const Camera cam{Mat4::perspective(1, 0.5f, 0.1f, 100) * Mat4::lookAt(Vec3(4, 3, 9), Vec3(), Vec3(0, 1, 0)), 300, 600};
+  const auto seen = [&](Vec3 at) {
+    const Vec4 clip = cam.viewProjection * Vec4(at, 1);
+    return Vec2{(clip.x() / clip.w() + 1) * 150, (1 - clip.y() / clip.w()) * 300};
+  };
+  Effect e;
+  e.flat = false;
+  e.life = {1, 1};
+  e.size = {0, 0};
+  e.velocityX = {1, 1};
+  e.velocityY = {-2, -2};
+  e.velocityZ = {1.5f, 1.5f};
+  e.stretch = 0.02f;
+  ParticleSystem s(1);
+  s.setEffect(e);
+  s.burst(1, {1, 1, 0});
+  std::vector<float> p(kTriangleFloats), c(p);
+  s.update(0, p.data(), c.data(), &cam);
+  const Vec2 tip = seen(Vec3(1, 1, 0) + Vec3(1, -2, 1.5f) * 0.01f), centre = seen(Vec3(1, 1, 0));
+  CHECK(length(Vec2{p[4], p[5]} - tip) < 0.02f && length(tip - centre) > 0.8f);
+}
+
+static void forces() {
+  Effect e;
+  e.life = {100, 100};
+  Force pull;
+  pull.position = Vec3(10, 0, 0);
+  pull.pull = 6;
+  e.forces = {pull};
+  std::vector<Instance> out(8);
+  ParticleSystem s(8);
+  s.setEffect(e);
+  s.burst(5, {});
+  s.update(0.5f, out.data());
+  CHECK(out[4].x > 0 && near(out[4].y, 0, 1e-5f));
+  // Moved to the other side, it pulls back.
+  s.moveForce(0, Vec3(-1000, 0, 0));
+  for (int i = 0; i < 4; i++) s.update(0.5f, out.data());
+  CHECK(out[4].x < 0);
+
+  // Out of its radius, nothing; within `absorb`, gone the next frame.
+  e.forces[0].radius = 5;
+  s.clear();
+  s.setEffect(e);
+  s.burst(1, {});
+  s.burst(1, {9.9f, 0, 0});
+  s.update(0.1f, out.data());
+  CHECK(out[0].x == 0);
+  e.forces[0].absorb = 1;
+  s.setEffect(e);
+  s.update(0.01f, out.data());
+  CHECK(s.update(0.01f, out.data()) == 1 && out[0].x == 0);
+
+  // Round z: from the right of the centre, along y.
+  Force swirl;
+  swirl.swirl = 4;
+  e.forces = {swirl};
+  s.clear();
+  s.setEffect(e);
+  s.burst(1, {1, 0, 0});
+  s.update(0.1f, out.data());
+  CHECK(near(out[0].x, 1, 1e-4f) && std::abs(out[0].y) > 0.01f && out[0].z == 0);
+}
+
+static void flows() {
+  Effect e;
+  e.flat = false;
+  e.life = {100, 100};
+  e.flow = {10, 4, 0.2f};
+  ParticleSystem s(3);
+  s.setEffect(e);
+  s.burst(1, {1, 2, 3});
+  s.burst(1, {1.01f, 2, 3});
+  s.burst(1, {2.7f, 3.1f, 1});
+  std::vector<Instance> out(3);
+  s.update(0.1f, out.data());
+  const auto moved = [&](int i, Vec3 from) { return Vec3(out[i].x, out[i].y, out[i].z) - from; };
+  const Vec3 a = moved(0, {1, 2, 3}), b = moved(1, {1.01f, 2, 3}), c = moved(2, {2.7f, 3.1f, 1});
+  // Neighbours go together, the others their own way.
+  CHECK(length(a) > 0.01f && length(a - b) < 0.1f * length(a) && length(a - c) > 0.3f * length(a));
+}
+
+static void throwing() {
+  Effect e;
+  e.life = {0.5f, 0.5f};
+  e.velocityX = {2, 2};
+  ParticleSystem s(4);
+  s.setEffect(e);
+  s.throwAtDeath(7);
+  s.burst(2, {1, 0, 0});
+  std::vector<Instance> out(4);
+  s.update(0.4f, out.data());
+  CHECK(s.deaths().empty());
+  int deaths = 0;
+  for (int i = 0; i < 4; i++) {
+    s.update(0.2f, out.data());
+    for (const Birth& b : s.deaths()) {
+      CHECK(b.count == 7 && b.at.x() > 1.7f && near(b.velocity.x(), 2, 1e-5f));
+      deaths++;
+    }
+  }
+  CHECK(deaths == 2);
+  // Along the way: 100 a second.
+  e.life = {10, 10};
+  s.setEffect(e);
+  s.throwAtDeath(0);
+  s.throwAlong(100);
+  s.burst(1, {});
+  size_t left = 0;
+  for (int i = 0; i < 60; i++) {
+    s.update(1 / 60.0f, out.data());
+    left += s.trails().size();
+    for (const Birth& b : s.trails()) CHECK(b.at.x() <= out[0].x + 1e-5f && b.at.x() >= out[0].x - 2 / 60.0f - 1e-4f);
+  }
+  CHECK(left > 70 && left < 130);
+}
+
+static void tumbling() {
+  Effect e;
+  e.flat = false;
+  e.life = {100, 100};
+  e.size = {2, 2};
+  e.tumble = true;
+  e.axis = Vec3(0, 0, 3);
+  e.rotation = {0.5f, 0.5f};
+  ParticleSystem s(6);
+  s.setEffect(e);
+  s.burst(6, {});
+  std::vector<Instance> out(6);
+  std::vector<Vec4> turns(6);
+  s.update(0, out.data(), turns.data());
+  CHECK(near(turns[5].z(), std::sin(0.25f), 1e-4f) && near(turns[5].w(), std::cos(0.25f), 1e-4f));
+  // Round z it is the flat turn.
+  std::vector<float> p(6 * kTriangleFloats), q(p), c(p);
+  s.update(0, p.data(), c.data(), nullptr);
+  e.tumble = false;
+  ParticleSystem flat(6);
+  flat.setEffect(e);
+  flat.burst(6, {});
+  flat.update(0, q.data(), c.data(), nullptr);
+  for (size_t i = 0; i < p.size(); i++) CHECK(near(p[i], q[i], 1e-4f));
+  // Each its own axis: turns of length 1, not all the same.
+  e.tumble = true;
+  e.axis = {};
+  s.clear();
+  s.setEffect(e);
+  s.burst(6, {});
+  s.update(0, out.data(), turns.data());
+  for (const Vec4& t : turns) CHECK(near(dot(t, t), 1, 1e-3f));
+  CHECK(std::abs(turns[0].x() - turns[1].x()) > 1e-4f);
+}
+
+// A plate that looks along y: the air brakes it whole along y, and not at all along x.
+static void gliding() {
+  Effect e;
+  e.life = {100, 100};
+  e.velocityX = {3, 3};
+  e.velocityY = {3, 3};
+  e.drag = 2;
+  e.tumble = true;
+  e.axis = Vec3(1, 0, 0);
+  e.rotation = {1.5707963f, 1.5707963f};
+  e.glide = 1;
+  ParticleSystem s(5);
+  s.setEffect(e);
+  s.burst(5, {});
+  std::vector<Instance> out(5);
+  s.update(0.5f, out.data());
+  CHECK(near(out[4].x, 1.5f, 1e-3f) && near(out[4].y, 1.5f * std::exp(-1.0f), 1e-3f) && out[4].z == 0);
+}
+
+// What `corners` has besides: the chosen picture and the light.
+static void packing() {
+  Effect e;
+  e.life = {100, 100};
+  e.variants = 5;
+  e.tints = {{0, 1, 1, 1, 1}, {0, 1, 0, 0, 1}, {0, 0, 1, 0, 1}};
+  e.tumble = true;
+  const int n = 2000;
+  ParticleSystem s(n);
+  s.setEffect(e);
+  s.burst(n, {});
+  std::vector<float> p(n * kTriangleFloats), c(p);
+  s.update(0, p.data(), c.data(), nullptr);
+  int seen[5][3] = {};
+  for (int i = 0; i < n; i++) {
+    const int cell = static_cast<int>(c[i * kTriangleFloats] / 2), row = static_cast<int>(c[i * kTriangleFloats + 1] / 2);
+    CHECK(cell / 16 < 5 && cell % 16 < 3 && row % 256 == 0);
+    // Not turned yet: it faces the viewer, with the light at 0.8 / sqrt(1.09) of the most.
+    CHECK(row / 256 == 23);
+    seen[cell / 16][cell % 16]++;
+  }
+  for (const auto& tints : seen) for (int count : tints) CHECK(count > 80 && count < 190);
+}
+
+static void sorting() {
+  const Camera cam{Mat4::perspective(1, 1, 0.1f, 100) * Mat4::lookAt(Vec3(0, 0, 20), Vec3(), Vec3(0, 1, 0)), 100, 100};
+  Effect e;
+  e.flat = false;
+  e.life = {100, 100};
+  e.sorted = true;
+  const int n = 1003;
+  ParticleSystem s(n);
+  s.setEffect(e);
+  for (int i = 0; i < n; i++) s.burst(1, {static_cast<float>(i), 0, static_cast<float>(i * 7919 % n) * 0.01f});
+  std::vector<Instance> out(n);
+  s.update(0, out.data(), nullptr, &cam);
+  std::vector<bool> seen(n);
+  for (int i = 0; i < n; i++) {
+    if (i > 0) CHECK(out[i].z >= out[i - 1].z - 1e-3f);
+    const int id = static_cast<int>(out[i].x + 0.5f);
+    CHECK(!seen[id] && near(out[i].z, static_cast<float>(id * 7919 % n) * 0.01f, 1e-4f));
+    seen[id] = true;
+  }
+}
+
 static void camera() {
   // Looking along -z from the origin, 90 degrees tall, on a square canvas.
   const Camera cam{Mat4::perspective(1.5707963f, 1, 0.1f, 100), 200, 200};
@@ -303,6 +549,15 @@ int main() {
   shapes();
   staysFlat();
   triangles();
+  stretches();
+  stretchesInDepth();
+  forces();
+  flows();
+  throwing();
+  tumbling();
+  gliding();
+  packing();
+  sorting();
   camera();
   threadsChangeNothing();
   poolDoesEachOnce();

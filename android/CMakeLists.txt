@@ -10,6 +10,8 @@ add_library(${PACKAGE_NAME} SHARED
 	src/main/cpp/cpp-adapter.cpp
 	../cpp/HybridParticleFactory.cpp
 	../cpp/HybridParticleSystem.cpp
+	../cpp/engine/Motion.cpp
+	../cpp/engine/Output.cpp
 	../cpp/engine/ParticleSystem.cpp
 	../cpp/engine/ThreadPool.cpp
 )

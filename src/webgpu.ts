@@ -14,3 +14,15 @@ export const instanceLayout = {
     { shaderLocation: 5, offset: 28, format: 'float32' }, // random: 0 to 1, its own while it lives
   ],
 } as const
+
+/** Bytes a particle takes in `system.poses`. */
+export const POSE_STRIDE = 16
+
+/** `system.poses`, to follow `instanceLayout`, at the location 6. */
+export const poseLayout = {
+  arrayStride: POSE_STRIDE,
+  stepMode: 'instance',
+  attributes: [
+    { shaderLocation: 6, offset: 0, format: 'float32x4' }, // the turn, or the way to the tip
+  ],
+} as const

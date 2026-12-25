@@ -3,7 +3,7 @@ import { StatusBar, StyleSheet, View } from 'react-native';
 import { Chips } from './src/Chips';
 import { Skia2D } from './src/Skia2D';
 import { Skia3D } from './src/Skia3D';
-import { WebGPU3D } from './src/WebGPU3D';
+import { WebGPU3D } from './src/webgpu';
 
 const SCREENS = [
   { name: '2D · Skia', Screen: Skia2D },
