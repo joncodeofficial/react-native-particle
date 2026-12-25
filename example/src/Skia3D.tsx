@@ -12,7 +12,7 @@ import { Chips } from './Chips';
 import { Meter } from './Meter';
 import { orbit } from './camera';
 import { fountain, halo, paper, smoke } from './effects';
-import { papers } from './sheets';
+import { papers, smokeTexture } from './sheets';
 
 type SceneProps = Required<Pick<ParticlesProps, 'camera'>>;
 
@@ -31,11 +31,11 @@ function Fountain({ camera }: SceneProps) {
 }
 
 function Smoke({ camera }: SceneProps) {
-  const system = useParticleSystem(smoke, { capacity: 600, rate: 110 });
+  const system = useParticleSystem(smoke, { capacity: 250, rate: 28 });
   return (
     <>
       <Canvas style={StyleSheet.absoluteFill}>
-        <Particles system={system} camera={camera} sprite="soft" />
+        <Particles system={system} camera={camera} sprite={smokeTexture} />
       </Canvas>
       <Meter systems={[system]} />
     </>

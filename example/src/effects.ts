@@ -439,18 +439,28 @@ export const halo: Effect = {
 /** It covers what is behind, so it goes sorted. */
 export const smoke: Effect = {
   is3D: true,
-  shape: { type: 'disc', radius: 0.5, plane: 'xz' },
-  life: [3, 5],
-  velocity: { y: [0.8, 1.5] },
-  flow: { strength: 1.2, size: 4, speed: 0.1 },
-  size: [1.2, 2.2],
-  sizeOverLife: [0.2, 0.8, 1],
-  colorOverLife: [
-    [0, '#ff8a3d00'],
-    [0.08, '#ff8a3dcc'],
-    [0.3, '#5d6375bb'],
-    [1, '#c6cbd800'],
+  shape: { type: 'disc', radius: 0.35, plane: 'xz' },
+  life: [3.5, 5.5],
+  velocity: { x: [-0.12, 0.12], y: [1.5, 2.1], z: [-0.12, 0.12] },
+  flow: { strength: 0.5, size: 3.5, speed: 0.1 },
+  drag: 0.25,
+  size: [2, 3],
+  sizeOverLife: [
+    [0, 0.2],
+    [0.3, 0.55],
+    [1, 1],
   ],
+  colorOverLife: [
+    [0, '#ffb06a00'],
+    [0.05, '#ff9a4de0'],
+    [0.16, '#a89c98c8'],
+    [0.45, '#a3a7b480'],
+    [1, '#8f96a600'],
+  ],
+  // The light is in the texture, from above: they hardly turn.
+  rotation: [-50, 50],
+  spin: [-14, 14],
+  variants: 4,
   sorted: true,
 };
 
