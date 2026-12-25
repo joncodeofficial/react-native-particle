@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.0](https://github.com/joncodeofficial/react-native-particle/compare/v1.0.2...v2.0.0) (2026-12-25)
+
+### ⚠ BREAKING CHANGES
+
+* NativeParticleSystem, its native canvas and its presets are gone.
+Write an Effect and draw it with Particles from react-native-particle/skia.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+
+### Features
+
+* a 2D and 3D engine that only does the maths ([b13a837](https://github.com/joncodeofficial/react-native-particle/commit/b13a8378dcbfc0f2e2d9242f6d8d9c88ddeadd23))
+* **example:** 2D and 3D with Skia 3, and 3D with WebGPU and TypeGPU ([ab4e710](https://github.com/joncodeofficial/react-native-particle/commit/ab4e7102c3d77cbc10284c9298c0a97fc2571a08))
+* vectors, quaternions and matrices with SIMD ([b85bbc3](https://github.com/joncodeofficial/react-native-particle/commit/b85bbc3999fe362d9cea608eacec31b572b4952c))
+
+### Documentation
+
+* the new engine, what it costs and how to move from 1.x ([675ad33](https://github.com/joncodeofficial/react-native-particle/commit/675ad336e58f947377c7129b4fb66dd5aeefa322))
+
 ## [1.0.2](https://github.com/joncodeofficial/react-native-particle/compare/v1.0.1...v1.0.2) (2026-05-03)
 
 ### Bug Fixes
