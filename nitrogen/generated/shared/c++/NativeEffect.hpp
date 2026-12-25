@@ -42,6 +42,8 @@ namespace margelo::nitro::particle { struct NativeSizeStop; }
 namespace margelo::nitro::particle { struct NativeColorStop; }
 // Forward declaration of `NativeForce` to properly resolve imports.
 namespace margelo::nitro::particle { struct NativeForce; }
+// Forward declaration of `NativeGround` to properly resolve imports.
+namespace margelo::nitro::particle { struct NativeGround; }
 // Forward declaration of `NativeFlow` to properly resolve imports.
 namespace margelo::nitro::particle { struct NativeFlow; }
 
@@ -53,6 +55,7 @@ namespace margelo::nitro::particle { struct NativeFlow; }
 #include <vector>
 #include "NativeColorStop.hpp"
 #include "NativeForce.hpp"
+#include "NativeGround.hpp"
 #include "NativeFlow.hpp"
 
 namespace margelo::nitro::particle {
@@ -87,12 +90,13 @@ namespace margelo::nitro::particle {
     double glide     SWIFT_PRIVATE;
     double variants     SWIFT_PRIVATE;
     std::vector<NativeForce> forces     SWIFT_PRIVATE;
+    std::vector<NativeGround> grounds     SWIFT_PRIVATE;
     NativeFlow flow     SWIFT_PRIVATE;
     bool sorted     SWIFT_PRIVATE;
 
   public:
     NativeEffect() = default;
-    explicit NativeEffect(bool flat, NativeShape shape, NativePlane plane, double radius, NativeVec3 box, NativeRange life, NativeRange velocityX, NativeRange velocityY, NativeRange velocityZ, NativeRange speed, NativeVec3 gravity, double drag, NativeVec3 turbulence, NativeRange size, std::vector<NativeSizeStop> sizeOverLife, std::vector<NativeColorStop> colorOverLife, std::vector<NativeColorStop> tints, NativeRange rotation, NativeRange spin, double stretch, bool tumble, NativeVec3 axis, double glide, double variants, std::vector<NativeForce> forces, NativeFlow flow, bool sorted): flat(flat), shape(shape), plane(plane), radius(radius), box(box), life(life), velocityX(velocityX), velocityY(velocityY), velocityZ(velocityZ), speed(speed), gravity(gravity), drag(drag), turbulence(turbulence), size(size), sizeOverLife(sizeOverLife), colorOverLife(colorOverLife), tints(tints), rotation(rotation), spin(spin), stretch(stretch), tumble(tumble), axis(axis), glide(glide), variants(variants), forces(forces), flow(flow), sorted(sorted) {}
+    explicit NativeEffect(bool flat, NativeShape shape, NativePlane plane, double radius, NativeVec3 box, NativeRange life, NativeRange velocityX, NativeRange velocityY, NativeRange velocityZ, NativeRange speed, NativeVec3 gravity, double drag, NativeVec3 turbulence, NativeRange size, std::vector<NativeSizeStop> sizeOverLife, std::vector<NativeColorStop> colorOverLife, std::vector<NativeColorStop> tints, NativeRange rotation, NativeRange spin, double stretch, bool tumble, NativeVec3 axis, double glide, double variants, std::vector<NativeForce> forces, std::vector<NativeGround> grounds, NativeFlow flow, bool sorted): flat(flat), shape(shape), plane(plane), radius(radius), box(box), life(life), velocityX(velocityX), velocityY(velocityY), velocityZ(velocityZ), speed(speed), gravity(gravity), drag(drag), turbulence(turbulence), size(size), sizeOverLife(sizeOverLife), colorOverLife(colorOverLife), tints(tints), rotation(rotation), spin(spin), stretch(stretch), tumble(tumble), axis(axis), glide(glide), variants(variants), forces(forces), grounds(grounds), flow(flow), sorted(sorted) {}
 
   public:
     friend bool operator==(const NativeEffect& lhs, const NativeEffect& rhs) = default;
@@ -133,6 +137,7 @@ namespace margelo::nitro {
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "glide"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "variants"))),
         JSIConverter<std::vector<margelo::nitro::particle::NativeForce>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "forces"))),
+        JSIConverter<std::vector<margelo::nitro::particle::NativeGround>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "grounds"))),
         JSIConverter<margelo::nitro::particle::NativeFlow>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "flow"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sorted")))
       );
@@ -164,6 +169,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "glide"), JSIConverter<double>::toJSI(runtime, arg.glide));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "variants"), JSIConverter<double>::toJSI(runtime, arg.variants));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "forces"), JSIConverter<std::vector<margelo::nitro::particle::NativeForce>>::toJSI(runtime, arg.forces));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "grounds"), JSIConverter<std::vector<margelo::nitro::particle::NativeGround>>::toJSI(runtime, arg.grounds));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "flow"), JSIConverter<margelo::nitro::particle::NativeFlow>::toJSI(runtime, arg.flow));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "sorted"), JSIConverter<bool>::toJSI(runtime, arg.sorted));
       return obj;
@@ -201,6 +207,7 @@ namespace margelo::nitro {
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "glide")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "variants")))) return false;
       if (!JSIConverter<std::vector<margelo::nitro::particle::NativeForce>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "forces")))) return false;
+      if (!JSIConverter<std::vector<margelo::nitro::particle::NativeGround>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "grounds")))) return false;
       if (!JSIConverter<margelo::nitro::particle::NativeFlow>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "flow")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sorted")))) return false;
       return true;

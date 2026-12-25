@@ -49,6 +49,16 @@ void HybridParticleSystem::setRate(double rate) {
   _system.setRate(static_cast<float>(rate));
 }
 
+double HybridParticleSystem::getRateAlong() {
+  std::lock_guard lock(_mutex);
+  return _system.rateAlong();
+}
+
+void HybridParticleSystem::setRateAlong(double rate) {
+  std::lock_guard lock(_mutex);
+  _system.setRateAlong(static_cast<float>(rate));
+}
+
 void HybridParticleSystem::moveEmitter(double x, double y, std::optional<double> z) {
   std::lock_guard lock(_mutex);
   _system.moveEmitter(vec3(x, y, z));
@@ -76,44 +86,73 @@ void HybridParticleSystem::moveForce(double index, double x, double y, std::opti
   }
 }
 
-HybridParticleSystem::Child HybridParticleSystem::childOf(const std::shared_ptr<HybridParticleSystemSpec>& system,
-                                                          std::optional<double> inherit) {
-  return {std::dynamic_pointer_cast<HybridParticleSystem>(system), static_cast<float>(inherit.value_or(0))};
+void HybridParticleSystem::placeGround(double index, const NativeVec3& position, const NativeVec3& normal) {
+  std::lock_guard lock(_mutex);
+  if (index >= 0) {
+    _system.placeGround(static_cast<size_t>(index), vec3(position.x, position.y, position.z),
+                        vec3(normal.x, normal.y, normal.z));
+  }
+}
+
+void HybridParticleSystem::throwTo(const std::shared_ptr<HybridParticleSystemSpec>& child, double count,
+                                   std::optional<double> inherit, bool along) {
+  const auto system = std::dynamic_pointer_cast<HybridParticleSystem>(child);
+  std::lock_guard lock(_mutex);
+  auto& throws = _system.throws();
+  // The place it already has, or that of one that is gone.
+  const auto fits = [&](size_t i) {
+    const auto held = _children[i].system.lock();
+    return !held || (held == system && throws[i].along == along);
+  };
+  size_t i = 0;
+  while (i < throws.size() && !fits(i)) {
+    i++;
+  }
+  if (i == throws.size()) {
+    throws.emplace_back();
+    _children.emplace_back();
+  }
+  throws[i].count = static_cast<float>(std::clamp(count, 0.0, 1.0e6));
+  throws[i].along = along;
+  _children[i] = {system, static_cast<float>(inherit.value_or(0))};
 }
 
 void HybridParticleSystem::throwAtDeath(const std::shared_ptr<HybridParticleSystemSpec>& child, double count,
                                         std::optional<double> inherit) {
-  std::lock_guard lock(_mutex);
-  _atDeath = childOf(child, inherit);
-  _system.throwAtDeath(static_cast<int>(std::clamp<double>(count, 0, child->getCapacity())));
+  throwTo(child, count, inherit, false);
 }
 
 void HybridParticleSystem::throwAlong(const std::shared_ptr<HybridParticleSystemSpec>& child, double rate,
                                       std::optional<double> inherit) {
+  throwTo(child, rate, inherit, true);
+}
+
+ParticleEvents HybridParticleSystem::takeEvents() {
   std::lock_guard lock(_mutex);
-  _along = childOf(child, inherit);
-  _system.throwAlong(static_cast<float>(std::max(rate, 0.0)));
+  const auto toJs = [](const ::particle::Event& e) {
+    return ParticleEvent(e.count, e.at.x(), e.at.y(), e.at.z(), e.speed);
+  };
+  const auto events = _system.takeEvents();
+  return ParticleEvents(toJs(events.deaths), toJs(events.touches));
 }
 
 template <class Update> double HybridParticleSystem::advance(Update update) {
   std::unique_lock lock(_mutex);
   const int count = update();
-  if (_system.deaths().empty() && _system.trails().empty()) {
+  if (_children.empty()) {
     return count;
   }
-  const std::vector<::particle::Birth> deaths = _system.deaths(), trails = _system.trails();
-  const Child atDeath = _atDeath, along = _along;
+  const std::vector<::particle::Throw> throws = _system.throws();
+  const std::vector<Child> children = _children;
   lock.unlock();
-  const auto pass = [](const Child& child, const std::vector<::particle::Birth>& births) {
-    if (const auto to = child.system.lock()) {
-      std::lock_guard childLock(to->_mutex);
-      for (const auto& birth : births) {
-        to->_system.burst(birth.count, birth.at, birth.velocity * child.inherit);
+  for (size_t i = 0; i < children.size(); i++) {
+    if (const auto child = children[i].system.lock()) {
+      std::lock_guard childLock(child->_mutex);
+      for (const auto& birth : throws[i].births) {
+        child->_system.burst(birth.count, birth.at, birth.velocity * children[i].inherit);
       }
     }
-  };
-  pass(atDeath, deaths);
-  pass(along, trails);
+  }
   return count;
 }
 

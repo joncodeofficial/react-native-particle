@@ -18,6 +18,8 @@ namespace margelo::nitro::particle {
       prototype.registerHybridGetter("capacity", &HybridParticleSystemSpec::getCapacity);
       prototype.registerHybridGetter("rate", &HybridParticleSystemSpec::getRate);
       prototype.registerHybridSetter("rate", &HybridParticleSystemSpec::setRate);
+      prototype.registerHybridGetter("rateAlong", &HybridParticleSystemSpec::getRateAlong);
+      prototype.registerHybridSetter("rateAlong", &HybridParticleSystemSpec::setRateAlong);
       prototype.registerHybridGetter("instances", &HybridParticleSystemSpec::getInstances);
       prototype.registerHybridGetter("poses", &HybridParticleSystemSpec::getPoses);
       prototype.registerHybridGetter("positions", &HybridParticleSystemSpec::getPositions);
@@ -28,8 +30,10 @@ namespace margelo::nitro::particle {
       prototype.registerHybridMethod("burst", &HybridParticleSystemSpec::burst);
       prototype.registerHybridMethod("clear", &HybridParticleSystemSpec::clear);
       prototype.registerHybridMethod("moveForce", &HybridParticleSystemSpec::moveForce);
+      prototype.registerHybridMethod("placeGround", &HybridParticleSystemSpec::placeGround);
       prototype.registerHybridMethod("throwAtDeath", &HybridParticleSystemSpec::throwAtDeath);
       prototype.registerHybridMethod("throwAlong", &HybridParticleSystemSpec::throwAlong);
+      prototype.registerHybridMethod("takeEvents", &HybridParticleSystemSpec::takeEvents);
       prototype.registerHybridMethod("updateInstances", &HybridParticleSystemSpec::updateInstances);
       prototype.registerHybridMethod("updateTriangles", &HybridParticleSystemSpec::updateTriangles);
     });

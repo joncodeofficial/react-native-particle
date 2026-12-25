@@ -13,15 +13,21 @@
 #error NitroModules cannot be found! Are you sure you installed NitroModules properly?
 #endif
 
+// Forward declaration of `NativeVec3` to properly resolve imports.
+namespace margelo::nitro::particle { struct NativeVec3; }
 // Forward declaration of `HybridParticleSystemSpec` to properly resolve imports.
 namespace margelo::nitro::particle { class HybridParticleSystemSpec; }
+// Forward declaration of `ParticleEvents` to properly resolve imports.
+namespace margelo::nitro::particle { struct ParticleEvents; }
 // Forward declaration of `Camera` to properly resolve imports.
 namespace margelo::nitro::particle { struct Camera; }
 
 #include <NitroModules/ArrayBuffer.hpp>
 #include <optional>
+#include "NativeVec3.hpp"
 #include <memory>
 #include "HybridParticleSystemSpec.hpp"
+#include "ParticleEvents.hpp"
 #include "Camera.hpp"
 
 namespace margelo::nitro::particle {
@@ -55,6 +61,8 @@ namespace margelo::nitro::particle {
       virtual double getCapacity() = 0;
       virtual double getRate() = 0;
       virtual void setRate(double rate) = 0;
+      virtual double getRateAlong() = 0;
+      virtual void setRateAlong(double rateAlong) = 0;
       virtual std::shared_ptr<ArrayBuffer> getInstances() = 0;
       virtual std::shared_ptr<ArrayBuffer> getPoses() = 0;
       virtual std::shared_ptr<ArrayBuffer> getPositions() = 0;
@@ -68,8 +76,10 @@ namespace margelo::nitro::particle {
       virtual void burst(double count, double x, double y, std::optional<double> z) = 0;
       virtual void clear() = 0;
       virtual void moveForce(double index, double x, double y, std::optional<double> z) = 0;
+      virtual void placeGround(double index, const NativeVec3& position, const NativeVec3& normal) = 0;
       virtual void throwAtDeath(const std::shared_ptr<HybridParticleSystemSpec>& child, double count, std::optional<double> inherit) = 0;
       virtual void throwAlong(const std::shared_ptr<HybridParticleSystemSpec>& child, double rate, std::optional<double> inherit) = 0;
+      virtual ParticleEvents takeEvents() = 0;
       virtual double updateInstances(double dt, const std::optional<Camera>& camera) = 0;
       virtual double updateTriangles(double dt, const std::optional<Camera>& camera) = 0;
 

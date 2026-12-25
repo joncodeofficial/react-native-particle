@@ -61,7 +61,12 @@ std::vector<::particle::ColorStop> colors(const std::vector<NativeColorStop>& st
   e.variants = static_cast<int>(std::clamp(n.variants, 1.0, 64.0));
   for (const auto& f : n.forces) {
     e.forces.push_back({vec3(f.position), static_cast<float>(f.pull), static_cast<float>(f.swirl), vec3(f.axis),
-                        static_cast<float>(f.radius), static_cast<float>(f.absorb)});
+                        static_cast<float>(f.radius), static_cast<float>(f.absorb), f.line});
+  }
+  for (const auto& g : n.grounds) {
+    e.grounds.push_back({vec3(g.position), vec3(g.normal), vec3(g.along), static_cast<float>(g.width),
+                         static_cast<float>(g.length), static_cast<float>(g.bounce), static_cast<float>(g.friction),
+                         g.kills});
   }
   e.flow = {static_cast<float>(n.flow.strength), static_cast<float>(n.flow.size), static_cast<float>(n.flow.speed)};
   e.sorted = n.sorted;

@@ -46,10 +46,11 @@ namespace margelo::nitro::particle {
     NativeVec3 axis     SWIFT_PRIVATE;
     double radius     SWIFT_PRIVATE;
     double absorb     SWIFT_PRIVATE;
+    bool line     SWIFT_PRIVATE;
 
   public:
     NativeForce() = default;
-    explicit NativeForce(NativeVec3 position, double pull, double swirl, NativeVec3 axis, double radius, double absorb): position(position), pull(pull), swirl(swirl), axis(axis), radius(radius), absorb(absorb) {}
+    explicit NativeForce(NativeVec3 position, double pull, double swirl, NativeVec3 axis, double radius, double absorb, bool line): position(position), pull(pull), swirl(swirl), axis(axis), radius(radius), absorb(absorb), line(line) {}
 
   public:
     friend bool operator==(const NativeForce& lhs, const NativeForce& rhs) = default;
@@ -70,7 +71,8 @@ namespace margelo::nitro {
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "swirl"))),
         JSIConverter<margelo::nitro::particle::NativeVec3>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "axis"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "radius"))),
-        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "absorb")))
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "absorb"))),
+        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "line")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::particle::NativeForce& arg) {
@@ -81,6 +83,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "axis"), JSIConverter<margelo::nitro::particle::NativeVec3>::toJSI(runtime, arg.axis));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "radius"), JSIConverter<double>::toJSI(runtime, arg.radius));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "absorb"), JSIConverter<double>::toJSI(runtime, arg.absorb));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "line"), JSIConverter<bool>::toJSI(runtime, arg.line));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -97,6 +100,7 @@ namespace margelo::nitro {
       if (!JSIConverter<margelo::nitro::particle::NativeVec3>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "axis")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "radius")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "absorb")))) return false;
+      if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "line")))) return false;
       return true;
     }
   };

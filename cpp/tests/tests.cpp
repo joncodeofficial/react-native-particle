@@ -359,15 +359,16 @@ static void throwing() {
   e.velocityX = {2, 2};
   ParticleSystem s(4);
   s.setEffect(e);
-  s.throwAtDeath(7);
+  s.throws() = {{7}, {3}};
   s.burst(2, {1, 0, 0});
   std::vector<Instance> out(4);
   s.update(0.4f, out.data());
-  CHECK(s.deaths().empty());
+  CHECK(s.throws()[0].births.empty());
   int deaths = 0;
   for (int i = 0; i < 4; i++) {
     s.update(0.2f, out.data());
-    for (const Birth& b : s.deaths()) {
+    CHECK(s.throws()[1].births.size() == s.throws()[0].births.size());
+    for (const Birth& b : s.throws()[0].births) {
       CHECK(b.count == 7 && b.at.x() > 1.7f && near(b.velocity.x(), 2, 1e-5f));
       deaths++;
     }
@@ -376,14 +377,13 @@ static void throwing() {
   // Along the way: 100 a second.
   e.life = {10, 10};
   s.setEffect(e);
-  s.throwAtDeath(0);
-  s.throwAlong(100);
+  s.throws() = {{100, true}};
   s.burst(1, {});
   size_t left = 0;
   for (int i = 0; i < 60; i++) {
     s.update(1 / 60.0f, out.data());
-    left += s.trails().size();
-    for (const Birth& b : s.trails()) CHECK(b.at.x() <= out[0].x + 1e-5f && b.at.x() >= out[0].x - 2 / 60.0f - 1e-4f);
+    left += s.throws()[0].births.size();
+    for (const Birth& b : s.throws()[0].births) CHECK(b.at.x() <= out[0].x + 1e-5f && b.at.x() >= out[0].x - 2 / 60.0f - 1e-4f);
   }
   CHECK(left > 70 && left < 130);
 }
@@ -440,6 +440,149 @@ static void gliding() {
   std::vector<Instance> out(5);
   s.update(0.5f, out.data());
   CHECK(near(out[4].x, 1.5f, 1e-3f) && near(out[4].y, 1.5f * std::exp(-1.0f), 1e-3f) && out[4].z == 0);
+}
+
+static void grounds() {
+  Effect e;
+  e.flat = false;
+  e.life = {100, 100};
+  e.size = {0, 0};
+  e.velocityX = {4, 4};
+  e.velocityY = {-10, -10};
+  Ground g;
+  g.bounce = 0.5f;
+  g.friction = 0.1f;
+  e.grounds = {g};
+  ParticleSystem s(5);
+  s.setEffect(e);
+  s.burst(5, {0, 0.5f, 0});
+  std::vector<Instance> out(5);
+  s.update(0.1f, out.data());  // it would be at -0.5
+  CHECK(near(out[4].y, 0, 1e-3f));
+  s.update(0.1f, out.data());
+  // Up at half the speed; along it, slower by 0.1 of the blow: 15.
+  CHECK(near(out[4].y, 0.5f, 1e-3f) && near(out[4].x, 0.25f + 0.25f, 1e-3f));
+
+  // On a slope of 45 degrees: it stops if it is rough, and goes down if it is not. The same at 30 and 120 a second.
+  e.velocityX = e.velocityY = {0, 0};
+  e.gravity = Vec3(0, -10, 0);
+  e.grounds[0].bounce = 0;
+  e.grounds[0].normal = Vec3(1, 1, 0);
+  const auto slide = [&](float friction, int frames) {
+    e.grounds[0].friction = friction;
+    ParticleSystem one(1);
+    one.setEffect(e);
+    one.burst(1, {});
+    for (int i = 0; i < frames; i++) one.update(1.0f / frames, out.data());
+    return Vec3(out[0].x, out[0].y, 0);
+  };
+  CHECK(length(slide(1.5f, 60)) < 0.02f);
+  const Vec3 slow = slide(0.5f, 30), fast = slide(0.5f, 120);
+  CHECK(near(fast.x(), 1.25f, 0.05f) && near(fast.x(), -fast.y(), 1e-2f) && near(slow.x(), fast.x(), 0.06f));
+
+  // Past its edge, they fall. Born under it, they stay under.
+  e.grounds[0].normal = Vec3(0, 1, 0);
+  e.grounds[0].width = 2;
+  ParticleSystem edge(3);
+  edge.setEffect(e);
+  edge.burst(1, {0.9f, 1, 0});
+  edge.burst(1, {1.1f, 1, 0});
+  edge.burst(1, {0, -1, 0});
+  for (int i = 0; i < 60; i++) edge.update(1 / 60.0f, out.data());
+  CHECK(near(out[0].y, 0, 1e-3f) && out[1].y < -3 && out[2].y < -5);
+
+  // Raindrops: they die there, and throw.
+  e.grounds[0].kills = true;
+  ParticleSystem rain(1);
+  rain.setEffect(e);
+  rain.throws() = {{4}};
+  rain.burst(1, {0, 0.2f, 0});
+  size_t deaths = 0;
+  for (int i = 0; i < 60; i++) {
+    rain.update(1 / 60.0f, out.data());
+    for (const Birth& b : rain.throws()[0].births) CHECK(near(b.at.y(), 0, 1e-3f) && ++deaths);
+  }
+  CHECK(deaths == 1 && rain.count() == 0);
+}
+
+static void events() {
+  Effect e;
+  e.flat = false;
+  e.life = {2, 2};
+  e.size = {0, 0};
+  e.gravity = Vec3(0, -10, 0);
+  Ground g;
+  g.bounce = 0.5f;
+  e.grounds = {g};
+  // With all in one chunk, and in several with threads.
+  for (int count : {3, 5000}) {
+    ParticleSystem s(count + 1);
+    s.setEffect(e);
+    s.setThreads(count > 1000 ? 4 : 1);
+    s.burst(count, {1, 0.2f, 0});
+    s.burst(1, {2, 0.8f, 0});  // from higher up: the fastest
+    std::vector<Instance> out(count + 1);
+    const auto run = [&](int frames) {
+      for (int i = 0; i < frames; i++) s.update(1 / 100.0f, out.data());
+      return s.takeEvents();
+    };
+    CHECK(run(10).touches.count == 0);
+    const Event first = run(35).touches;
+    CHECK(first.count > count && near(first.at.x(), 2, 1e-4f) && near(first.speed, 4, 0.15f));
+    CHECK(run(0).touches.count == 0);
+    run(105);
+    // At rest by now: they lie on it, and that is no news.
+    const Events rest = run(30);
+    CHECK(rest.touches.count == 0 && rest.deaths.count == 0);
+    const Events last = run(40);
+    CHECK(last.deaths.count == count + 1 && last.touches.count == 0 && s.count() == 0);
+  }
+}
+
+// Towards a line along y: the height does not change.
+static void lines() {
+  Effect e;
+  e.flat = false;
+  e.life = {100, 100};
+  Force f;
+  f.pull = 5;
+  f.axis = Vec3(0, 2, 0);
+  f.line = true;
+  e.forces = {f};
+  ParticleSystem s(1);
+  s.setEffect(e);
+  s.burst(1, {3, 7, 0});
+  std::vector<Instance> out(1);
+  s.update(0.1f, out.data());
+  CHECK(near(out[0].x, 3 - 0.05f, 1e-4f) && out[0].y == 7);
+
+  // With no axis, it only pulls.
+  e.forces[0].axis = Vec3();
+  e.forces[0].swirl = 5;
+  ParticleSystem none(1);
+  none.setEffect(e);
+  none.burst(1, {3, 0, 0});
+  none.update(0.1f, out.data());
+  CHECK(near(out[0].x, 3 - 0.05f, 1e-4f) && out[0].y == 0);
+}
+
+// As many for the same way, slow or fast.
+static void alongTheWay() {
+  Effect e;
+  e.life = {100, 100};
+  for (int frames : {1, 7, 50}) {
+    ParticleSystem s(1000);
+    s.setEffect(e);
+    s.setRateAlong(2);
+    std::vector<Instance> out(1000);
+    s.update(0.01f, out.data());
+    CHECK(s.count() == 0);
+    for (int i = 1; i <= frames; i++) {
+      s.moveEmitter({100.0f * i / frames, 0, 0});
+      s.update(0.01f, out.data());
+    }
+    CHECK(std::abs(s.count() - 200) <= 1);
+  }
 }
 
 // What `corners` has besides: the chosen picture and the light.
@@ -556,6 +699,10 @@ int main() {
   throwing();
   tumbling();
   gliding();
+  grounds();
+  events();
+  lines();
+  alongTheWay();
   packing();
   sorting();
   camera();

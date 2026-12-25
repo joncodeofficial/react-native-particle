@@ -21,7 +21,12 @@ import {
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated'
-import type { Camera, ParticleSystem } from './specs/ParticleSystem.nitro'
+import { isWorkletFunction, scheduleOnRN } from 'react-native-worklets'
+import type {
+  Camera,
+  ParticleEvent,
+  ParticleSystem,
+} from './specs/ParticleSystem.nitro'
 
 /** `require('./coin.png')`, `{ uri }` or an image already loaded. Nothing is drawn until it loads. */
 export type Picture = number | { uri: string } | SkImage
@@ -70,6 +75,10 @@ export interface ParticlesProps {
   shine?: number
   /** For 3D effects. */
   camera?: SharedValue<Camera>
+  /** At most once a frame, if some have died in it: a pop. On the JS thread, or on the UI thread if it is a worklet. */
+  onDeath?: (event: ParticleEvent) => void
+  /** The same, if some have landed on one of the effect's `grounds`: `speed` is how hard. */
+  onTouch?: (event: ParticleEvent) => void
 }
 
 const LIVES = 256
@@ -232,6 +241,21 @@ function drawFrame(
   })
 }
 
+function tell(
+  listener: ((event: ParticleEvent) => void) | undefined,
+  event: ParticleEvent
+) {
+  'worklet'
+  if (!listener || event.count === 0) {
+    return
+  }
+  if (isWorkletFunction(listener)) {
+    listener(event)
+  } else {
+    scheduleOnRN(listener, event)
+  }
+}
+
 /** Runs a system and draws it in a Skia `<Canvas>`, all on the UI thread. */
 export function Particles({
   system,
@@ -239,6 +263,8 @@ export function Particles({
   additive = false,
   shine = 0,
   camera,
+  onDeath,
+  onTouch,
 }: ParticlesProps) {
   const image = useSpriteImage(sprite)
   const paint = useMemo(
@@ -250,6 +276,11 @@ export function Particles({
   useFrameCallback(({ timeSincePreviousFrame }) => {
     const dt = Math.min((timeSincePreviousFrame ?? 0) / 1000, LONGEST_FRAME)
     picture.value = drawFrame(system, paint, dt, camera?.value)
+    if (onDeath || onTouch) {
+      const { deaths, touches } = system.takeEvents()
+      tell(onDeath, deaths)
+      tell(onTouch, touches)
+    }
   })
   return <SkiaPicture picture={picture} />
 }

@@ -38,9 +38,14 @@ void ParticleSystem::applyForce(const Force& force, float dt, int from, int to) 
   const F4 nx = splat<0>(force.axis.v), ny = splat<1>(force.axis.v), nz = splat<2>(force.axis.v);
   const F4 pull = set(force.pull * dt), swirl = set(force.swirl * dt), absorb = set(force.absorb);
   const F4 fade = set(force.radius > 0 ? 1 / force.radius : 0);
-  const F4 zero = set(0.0f), one = set(1.0f), tiny = set(1.0e-6f);
+  const F4 zero = set(0.0f), one = set(1.0f), tiny = set(1.0e-6f), line = set(force.line ? -1.0f : 0.0f);
   for (int i = from; i < to; i += 4) {
-    const F4 x = cx - load(px + i), y = cy - load(py + i), z = cz - load(pz + i);
+    F4 x = cx - load(px + i), y = cy - load(py + i), z = cz - load(pz + i);
+    // From a line, what goes along it does not count.
+    const F4 along = mulAdd(x, nx, mulAdd(y, ny, z * nz)) * line;
+    x = mulAdd(nx, along, x);
+    y = mulAdd(ny, along, y);
+    z = mulAdd(nz, along, z);
     const F4 far = sqrt(mulAdd(x, x, mulAdd(y, y, z * z)));
     const F4 near = max(one - far * fade, zero);
     const F4 towards = near * pull / max(far, tiny);
@@ -132,6 +137,66 @@ void ParticleSystem::glide(float dt, int from, int to) {
   }
 }
 
+// Those that have just gone through it come back.
+void ParticleSystem::collide(const Ground& ground, float dt, int from, int to) {
+  float *px = field(X), *py = field(Y), *pz = field(Z), *vx = field(VX), *vy = field(VY), *vz = field(VZ);
+  float *spin = field(Spin), *age = field(Age);
+  const float* size = field(Size);
+  const Vec3 across = cross(ground.normal, ground.along);
+  const auto reach = [](float whole) { return set(whole > 0 ? whole * 0.5f : 1.0e30f); };
+  const F4 width = reach(ground.width), length = reach(ground.length);
+  const F4 cx = splat<0>(ground.position.v), cy = splat<1>(ground.position.v), cz = splat<2>(ground.position.v);
+  const F4 nx = splat<0>(ground.normal.v), ny = splat<1>(ground.normal.v), nz = splat<2>(ground.normal.v);
+  const F4 ax = splat<0>(ground.along.v), ay = splat<1>(ground.along.v), az = splat<2>(ground.along.v);
+  const F4 bx = splat<0>(across.v), by = splat<1>(across.v), bz = splat<2>(across.v);
+  const F4 back = set(1 + ground.bounce), friction = set(ground.friction), step = set(dt);
+  const F4 zero = set(0.0f), one = set(1.0f), half = set(0.5f), tiny = set(1.0e-6f);
+  const F4 killed = set(ground.kills ? 1.0f : 0.0f);
+  // Resting on it, gravity alone makes them touch it each frame: that is not landing.
+  const F4 resting = set(-2 * dt * std::max(-dot(_effect.gravity, ground.normal), 0.0f) - 1.0e-6f);
+  Event landed;
+  for (int i = from; i < to; i += 4) {
+    const F4 x = load(px + i), y = load(py + i), z = load(pz + i);
+    const F4 dx = x - cx, dy = y - cy, dz = z - cz;
+    const F4 height = mulAdd(dx, nx, mulAdd(dy, ny, dz * nz));
+    const F4 u = load(vx + i), v = load(vy + i), w = load(vz + i);
+    const F4 up = mulAdd(u, nx, mulAdd(v, ny, w * nz));
+    // They touch it with half their size. Before this frame they were over it, or as much as resting on it.
+    const F4 rest = mulAdd(load(size + i), half, tiny);
+    const F4 l = mulAdd(dx, ax, mulAdd(dy, ay, dz * az)), a = mulAdd(dx, bx, mulAdd(dy, by, dz * bz));
+    const U4 touches = less(height, rest) & less(up, zero) & less(zero - rest, height - up * step) &
+                       less(max(l, zero - l), length) & less(max(a, zero - a), width);
+    // What it takes from the speed along it is in proportion to the blow, and at most all.
+    const F4 blow = zero - up * back;
+    const F4 tx = u - nx * up, ty = v - ny * up, tz = w - nz * up;
+    const F4 speed = sqrt(mulAdd(tx, tx, mulAdd(ty, ty, tz * tz)));
+    const F4 kept = max(one - friction * blow / max(speed, tiny), zero);
+    const F4 away = up + blow;
+    store(vx + i, select(touches, mulAdd(tx, kept, nx * away), u));
+    store(vy + i, select(touches, mulAdd(ty, kept, ny * away), v));
+    store(vz + i, select(touches, mulAdd(tz, kept, nz * away), w));
+    store(spin + i, load(spin + i) * select(touches, kept, one));
+    // On it, and without what it slid too far in this frame, or the stopped ones would creep down a slope.
+    const F4 lift = select(touches, rest - height, zero), excess = select(touches, (kept - one) * step, zero);
+    store(px + i, mulAdd(tx, excess, mulAdd(nx, lift, x)));
+    store(py + i, mulAdd(ty, excess, mulAdd(ny, lift, y)));
+    store(pz + i, mulAdd(tz, excess, mulAdd(nz, lift, z)));
+    store(age + i, max(load(age + i), select(touches, killed, zero)));
+
+    float speeds[4];
+    store(speeds, select(touches & less(up, resting), zero - up, zero));
+    for (int k = 0; k < std::min(4, to - i); k++) {
+      if (speeds[k] > 0) {
+        landed.add({1, place(i + k), speeds[k]});
+      }
+    }
+  }
+  if (landed.count > 0) {
+    std::lock_guard lock(_touching);
+    _events.touches.add(landed);
+  }
+}
+
 void ParticleSystem::move(const Frame& frame, int chunk, int from, int to) {
   for (const Force& force : _effect.forces) {
     applyForce(force, frame.dt, from, to);
@@ -146,6 +211,9 @@ void ParticleSystem::move(const Frame& frame, int chunk, int from, int to) {
     integrate<true>(frame, chunk, from, to);
   } else {
     integrate<false>(frame, chunk, from, to);
+  }
+  for (const Ground& ground : _effect.grounds) {
+    collide(ground, frame.dt, from, to);
   }
 }
 

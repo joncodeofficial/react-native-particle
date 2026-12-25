@@ -33,6 +33,18 @@ export interface NativeForce {
   axis: NativeVec3
   radius: number
   absorb: number
+  line: boolean
+}
+
+export interface NativeGround {
+  position: NativeVec3
+  normal: NativeVec3
+  along: NativeVec3
+  width: number
+  length: number
+  bounce: number
+  friction: number
+  kills: boolean
 }
 
 export interface NativeFlow {
@@ -70,8 +82,26 @@ export interface NativeEffect {
   glide: number
   variants: number
   forces: NativeForce[]
+  grounds: NativeGround[]
   flow: NativeFlow
   sorted: boolean
+}
+
+/** Something that has happened to some particles: where, and how fast, for the fastest one. */
+export interface ParticleEvent {
+  /** How many times. */
+  count: number
+  x: number
+  y: number
+  z: number
+  /** Units a second; landing on a ground, only against it: how hard it hit. */
+  speed: number
+}
+
+export interface ParticleEvents {
+  deaths: ParticleEvent
+  /** On the effect's `grounds`, each time one lands: not while it rests or slides. */
+  touches: ParticleEvent
 }
 
 /** Where 3D particles are seen from. */
@@ -98,6 +128,8 @@ export interface ParticleSystem extends HybridObject<{
 
   /** Particles born a second at the emitter. 0 at first. */
   rate: number
+  /** Particles born for each unit the emitter moves, however fast: a trail with no gaps. 0 at first. */
+  rateAlong: number
   /** Moves the emitter; until the next frame, particles are born along the way. */
   moveEmitter(x: number, y: number, z?: number): void
   /** Puts the emitter somewhere else, with no trail behind. */
@@ -107,14 +139,23 @@ export interface ParticleSystem extends HybridObject<{
   clear(): void
   /** Puts one of the effect's `forces` somewhere else. */
   moveForce(index: number, x: number, y: number, z?: number): void
+  /** Puts one of the effect's `grounds` somewhere else, looking to `normal`. */
+  placeGround(index: number, position: NativeVec3, normal: NativeVec3): void
 
   /**
    * Each particle, when it dies, throws `count` of `child` where it was. They take `inherit` of its velocity: 0 unless
-   * told, 1 for all of it. Update this system before `child`, and keep `child`: this does not hold it.
+   * told, 1 for all of it. It can have several children; for one it already has, this changes the numbers.
+   * Update this system before `child`, and keep `child`: this does not hold it.
    */
   throwAtDeath(child: ParticleSystem, count: number, inherit?: number): void
   /** The same, `rate` a second along its way: a trail. */
   throwAlong(child: ParticleSystem, rate: number, inherit?: number): void
+
+  /**
+   * What has happened since the last call, for a sound or a tremor. In Skia, `onDeath` and `onTouch` of `<Particles>`
+   * call it: do not mix them.
+   */
+  takeEvents(): ParticleEvents
 
   /**
    * One frame of `dt` seconds, for a GPU: writes `instances` (and `poses`) and returns how many.

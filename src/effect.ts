@@ -36,6 +36,30 @@ export interface Force {
   radius?: number
   /** Particles that come this near die. */
   absorb?: number
+  /** 3D: from the whole line of `axis`, not only from `position`: a tornado. */
+  line?: boolean
+}
+
+/**
+ * A flat ground to bounce on, on any slope. Particles know of nothing else: not of your physics, nor of each other.
+ * They touch it with half their size. `system.placeGround` moves it.
+ */
+export interface Ground {
+  /** Its middle. */
+  position?: Partial<NativeVec3>
+  /** Where it looks. Up unless told: Y in 3D, -Y in 2D. */
+  normal?: Partial<NativeVec3>
+  /** Where its `length` goes, in 3D. Z unless told. */
+  along?: Partial<NativeVec3>
+  /** Endless unless told. */
+  width?: number
+  length?: number
+  /** The share of the speed against it they come back with. 0 unless told. */
+  bounce?: number
+  /** How much it brakes them, 0 unless told. On a slope they stop if it is over its rise by its run. */
+  friction?: number
+  /** They die as they touch it: with `throwAtDeath`, splashes. */
+  kills?: boolean
 }
 
 /** Currents that change little by little from place to place. */
@@ -63,6 +87,7 @@ export interface Effect {
   /** Slows down: the speed left after a second is `exp(-drag)`. */
   drag?: number
   forces?: readonly Force[]
+  grounds?: readonly Ground[]
   /** For smoke and fire: neighbours go together. */
   flow?: Flow
   /** A random push each frame: the most it accelerates, every way or by axis. */
@@ -177,6 +202,18 @@ export function toNative(effect: Effect): NativeEffect {
         axis: vec3(force.axis ?? { y: 1 }),
         radius: force.radius ?? 0,
         absorb: force.absorb ?? 0,
+        line: force.line ?? false,
+      })) ?? [],
+    grounds:
+      effect.grounds?.map((ground) => ({
+        position: vec3(ground.position),
+        normal: vec3(ground.normal ?? { y: effect.is3D ? 1 : -1 }),
+        along: vec3(ground.along ?? { z: 1 }),
+        width: ground.width ?? 0,
+        length: ground.length ?? 0,
+        bounce: ground.bounce ?? 0,
+        friction: ground.friction ?? 0,
+        kills: ground.kills ?? false,
       })) ?? [],
     flow: { strength: 0, size: 1, speed: 0, ...effect.flow },
     sorted: effect.sorted ?? false,
