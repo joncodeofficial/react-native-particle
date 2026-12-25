@@ -2,6 +2,12 @@
 
 A particle engine for React Native: 2D and 3D, in C++ with SIMD, through [Nitro Modules](https://nitro.margelo.com).
 
+![Fire, confetti, a cartoon explosion, a portal, fireworks, bubbles, coins and a trail, in 2D](https://raw.githubusercontent.com/joncodeofficial/react-native-particle/main/docs/2d.webp)
+
+![A campfire, debris bouncing on a ramp, a fountain of 28,000 particles, a tornado, rain, coins, smoke and paper, in 3D](https://raw.githubusercontent.com/joncodeofficial/react-native-particle/main/docs/3d.webp)
+
+Recorded on an Android phone, where they run at about 120 frames a second. All of them are in the [example](example/src).
+
 It does the maths and nothing else. Each frame it moves the particles and leaves them ready in memory that JS reads without a copy, for you to draw with [React Native Skia](https://github.com/wcandillon/react-native-skia), [React Native WebGPU](https://github.com/wcandillon/react-native-webgpu), [TypeGPU](https://docs.swmansion.com/TypeGPU/) or anything else.
 
 - Four particles at a time with NEON (arm64) or SSE2 (x86-64)
@@ -284,6 +290,20 @@ Waking them costs more than they save under 16,000, so a smaller system stays on
 ## From 1.x
 
 `NativeParticleSystem` and its presets are gone: the library no longer draws. An effect is an `Effect`, drawn by `<Particles>` from `react-native-particle/skia`. `dampingVelocity` (each frame) is now `drag` (each second): `-60 * Math.log(damping)`.
+
+## Contributing
+
+Help is welcome: an effect for the example, a fix, a question in an issue. What is left to do is in the [roadmap](ROADMAP.md). **Trying it on iOS** would help the most: since version 2, it has only been tried on Android.
+
+```sh
+yarn           # installs the library and the example
+yarn test:cpp  # the engine's tests: only CMake, no phone
+yarn workspace react-native-particle-example android  # the example, on a phone
+```
+
+The engine is in `cpp/engine`, its API in `src`. Commits follow [Conventional Commits](https://www.conventionalcommits.org); what is merged into `main` publishes itself.
+
+If it is of use to you, a star helps others find it.
 
 ## Licence
 
