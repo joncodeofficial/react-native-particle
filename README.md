@@ -72,7 +72,9 @@ An effect is in the units of what draws it: pixels, metres... Times are seconds 
 | `tints` | Each particle takes one of these colours |
 | `rotation`, `spin` | Degrees, and degrees a second |
 | `stretch` | Drawn along its way, longer by what it travels in these seconds: sparks, rain, speed lines. Instead of `rotation` |
-| `tumble` | 3D: `rotation` and `spin` go round an axis, instead of facing the camera. `true` for each its own, or `{ x, y, z }` |
+| `tumble` | `rotation` and `spin` go round an axis in 3D, instead of flat. `true` for each its own, or `{ x, y, z }`. It works in 2D too |
+| `glide` | With `tumble`, how little `drag` brakes it edge-on, from 0 to 1: paper that slides from side to side |
+| `variants` | How many pictures there are to choose from: see [Images](#images) |
 | `sorted` | 3D: the far ones first, for particles that cover each other. It needs the camera |
 
 A curve is evenly spread, `[0, 1, 0]`, or placed along the life, `[[0, 0], [0.2, 1], [1, 0]]`.
@@ -130,6 +132,29 @@ Additive particles do not need `sorted`; smoke and paper do.
 ```tsx
 <Particles system={system} sprite={{ image, columns: 4, rows: 4 }} />
 ```
+
+With `random: true`, each particle takes one picture instead, of as many as its effect's `variants`. `createSpriteSheet(count, side, draw)` draws a sheet with Skia, with no files.
+
+## Confetti
+
+```tsx
+const confetti: Effect = {
+  life: [3.5, 6],
+  velocity: { x: [-260, 260], y: [-1900, -500] },
+  gravity: { y: 480 },
+  drag: 3,
+  size: [14, 24],
+  tints: ['#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0'],
+  spin: [-520, 520],
+  tumble: true,
+  glide: 0.85,
+  variants: 7,
+}
+
+<Particles system={system} sprite={papers} shine={1} />
+```
+
+`shine` lights the particles that tumble: shade, and a flash as they face the light. The papers are drawn in [`example/src/sheets.ts`](example/src/sheets.ts); photos or logos go the same way.
 
 ## WebGPU and TypeGPU
 
@@ -195,7 +220,8 @@ Cycles a particle for one frame (moved and written) on one thread of a phone, wi
 | One force | 18 | 26 | 29 |
 | Turning | 11 | 26 | 28 |
 | Stretched | 14 | 25 | 32 |
-| Tumbling | 22 | 28 | 37 |
+| Tumbling | 22 | 32 | 40 |
+| Tumbling and gliding | 33 | 43 | 51 |
 | Sorted | 43 | | 54 |
 
 Threads, in microseconds a frame, with the phone at rest between frames:
