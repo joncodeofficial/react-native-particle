@@ -20,8 +20,15 @@ import {
 } from 'react-native-reanimated'
 import type { Camera, ParticleSystem } from './specs/ParticleSystem.nitro'
 
+/** An image with the frames of an animation, played once along the life: left to right, then down. */
+export interface SpriteSheet {
+  image: SkImage
+  columns: number
+  rows: number
+}
+
 /** What each particle looks like. An image is multiplied by its colour. */
-export type Sprite = 'circle' | 'soft' | 'square' | SkImage
+export type Sprite = 'circle' | 'soft' | 'square' | SkImage | SpriteSheet
 
 export interface ParticlesProps {
   system: ParticleSystem
@@ -42,14 +49,25 @@ const SPRITES = {
   circle: 'half4(1 - smoothstep(0.86, 1.0, length(uv * 2 - 1)))',
   soft: 'half4(pow(max(1 - length(uv * 2 - 1), 0), 2))',
   square: 'half4(1)',
-  image: 'sprite.eval(uv * size)',
+  image: 'picture(cell.y / 256, uv)',
 }
+
+// `size` is a frame's; half a pixel in, so that its neighbours do not show.
+const PICTURE = `
+  uniform shader sprite;
+  uniform float2 size;
+  uniform float2 grid;
+  half4 picture(float life, float2 uv) {
+    float frame = floor(life * grid.x * grid.y);
+    float2 place = float2(mod(frame, grid.x), floor(frame / grid.x));
+    return sprite.eval(place * size + clamp(uv * size, float2(0.5), size - 0.5));
+  }`
 
 function particleShader(kind: keyof typeof SPRITES) {
   const image = kind === 'image'
   const effect = Skia.RuntimeEffect.Make(`
     uniform shader colors;
-    ${image ? 'uniform shader sprite; uniform float2 size;' : ''}
+    ${image ? PICTURE : ''}
     half4 main(float2 corner) {
       float2 cell = floor(corner / 2);
       float2 uv = corner - cell * 2;
@@ -82,12 +100,18 @@ function particlePaint(
     colors.makeShaderOptions(clamp, clamp, FilterMode.Nearest, MipmapMode.None),
   ]
   const uniforms: number[] = []
-  const image = typeof sprite === 'string' ? null : sprite
-  if (image) {
+  if (typeof sprite !== 'string') {
+    const { image, columns, rows } =
+      'image' in sprite ? sprite : { image: sprite, columns: 1, rows: 1 }
     children.push(
       image.makeShaderOptions(clamp, clamp, FilterMode.Linear, MipmapMode.None)
     )
-    uniforms.push(image.width(), image.height())
+    uniforms.push(
+      image.width() / columns,
+      image.height() / rows,
+      columns,
+      rows
+    )
   }
   const kind = typeof sprite === 'string' ? sprite : 'image'
   const paint = Skia.Paint()

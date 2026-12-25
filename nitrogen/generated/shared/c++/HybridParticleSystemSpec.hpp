@@ -13,11 +13,15 @@
 #error NitroModules cannot be found! Are you sure you installed NitroModules properly?
 #endif
 
+// Forward declaration of `HybridParticleSystemSpec` to properly resolve imports.
+namespace margelo::nitro::particle { class HybridParticleSystemSpec; }
 // Forward declaration of `Camera` to properly resolve imports.
 namespace margelo::nitro::particle { struct Camera; }
 
 #include <NitroModules/ArrayBuffer.hpp>
 #include <optional>
+#include <memory>
+#include "HybridParticleSystemSpec.hpp"
 #include "Camera.hpp"
 
 namespace margelo::nitro::particle {
@@ -52,7 +56,7 @@ namespace margelo::nitro::particle {
       virtual double getRate() = 0;
       virtual void setRate(double rate) = 0;
       virtual std::shared_ptr<ArrayBuffer> getInstances() = 0;
-      virtual std::shared_ptr<ArrayBuffer> getStretches() = 0;
+      virtual std::shared_ptr<ArrayBuffer> getPoses() = 0;
       virtual std::shared_ptr<ArrayBuffer> getPositions() = 0;
       virtual std::shared_ptr<ArrayBuffer> getCorners() = 0;
       virtual std::shared_ptr<ArrayBuffer> getColorTable() = 0;
@@ -63,7 +67,10 @@ namespace margelo::nitro::particle {
       virtual void placeEmitter(double x, double y, std::optional<double> z) = 0;
       virtual void burst(double count, double x, double y, std::optional<double> z) = 0;
       virtual void clear() = 0;
-      virtual double updateInstances(double dt) = 0;
+      virtual void moveForce(double index, double x, double y, std::optional<double> z) = 0;
+      virtual void throwAtDeath(const std::shared_ptr<HybridParticleSystemSpec>& child, double count, std::optional<double> inherit) = 0;
+      virtual void throwAlong(const std::shared_ptr<HybridParticleSystemSpec>& child, double rate, std::optional<double> inherit) = 0;
+      virtual double updateInstances(double dt, const std::optional<Camera>& camera) = 0;
       virtual double updateTriangles(double dt, const std::optional<Camera>& camera) = 0;
 
     protected:

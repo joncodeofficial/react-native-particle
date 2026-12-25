@@ -15,14 +15,14 @@ export const instanceLayout = {
   ],
 } as const
 
-/** Bytes a particle takes in `system.stretches`. */
-export const STRETCH_STRIDE = 16
+/** Bytes a particle takes in `system.poses`. */
+export const POSE_STRIDE = 16
 
-/** `system.stretches`, to follow `instanceLayout`, at the location 6. */
-export const stretchLayout = {
-  arrayStride: STRETCH_STRIDE,
+/** `system.poses`, to follow `instanceLayout`, at the location 6. */
+export const poseLayout = {
+  arrayStride: POSE_STRIDE,
   stepMode: 'instance',
   attributes: [
-    { shaderLocation: 6, offset: 0, format: 'float32x3' }, // from the centre to the tip
+    { shaderLocation: 6, offset: 0, format: 'float32x4' }, // the turn, or the way to the tip
   ],
 } as const

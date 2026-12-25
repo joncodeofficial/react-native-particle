@@ -23,10 +23,15 @@ class HybridParticleSystem : public HybridParticleSystemSpec {
   void placeEmitter(double x, double y, std::optional<double> z) override;
   void burst(double count, double x, double y, std::optional<double> z) override;
   void clear() override;
-  double updateInstances(double dt) override;
+  void moveForce(double index, double x, double y, std::optional<double> z) override;
+  void throwAtDeath(const std::shared_ptr<HybridParticleSystemSpec>& child, double count,
+                    std::optional<double> inherit) override;
+  void throwAlong(const std::shared_ptr<HybridParticleSystemSpec>& child, double rate,
+                  std::optional<double> inherit) override;
+  double updateInstances(double dt, const std::optional<Camera>& camera) override;
   double updateTriangles(double dt, const std::optional<Camera>& camera) override;
   std::shared_ptr<ArrayBuffer> getInstances() override;
-  std::shared_ptr<ArrayBuffer> getStretches() override;
+  std::shared_ptr<ArrayBuffer> getPoses() override;
   std::shared_ptr<ArrayBuffer> getPositions() override;
   std::shared_ptr<ArrayBuffer> getCorners() override;
   std::shared_ptr<ArrayBuffer> getColorTable() override;
@@ -40,10 +45,20 @@ class HybridParticleSystem : public HybridParticleSystemSpec {
   template <class T> T* take(Buffer<T>& buffer, size_t size);
   template <class T> std::shared_ptr<ArrayBuffer> share(Buffer<T>& buffer, size_t size);
 
+  // Another system that takes what this one throws. Not held: two may throw to each other.
+  struct Child {
+    std::weak_ptr<HybridParticleSystem> system;
+    float inherit = 0;
+  };
+  static Child childOf(const std::shared_ptr<HybridParticleSystemSpec>& system, std::optional<double> inherit);
+  // Moves the particles and passes on what they throw, once unlocked: a child may be this same system.
+  template <class Update> double advance(Update update);
+
   std::mutex _mutex;
+  Child _atDeath, _along;
   ::particle::ParticleSystem _system;
   Buffer<::particle::Instance> _instances;
-  Buffer<::particle::Vec3> _stretches;
+  Buffer<::particle::Vec4> _poses;
   Buffer<float> _positions, _corners;
   Buffer<uint32_t> _colors;
 };

@@ -62,7 +62,7 @@ template <class Clock, class F> static double median(Clock clock, F f) {
   return static_cast<double>(all[75]);
 }
 
-static Effect fountain(bool turbulent, bool turning, bool stretched = false) {
+static Effect fountain() {
   Effect e;
   e.flat = false;
   e.life = {1000, 1000};
@@ -71,11 +71,24 @@ static Effect fountain(bool turbulent, bool turning, bool stretched = false) {
   e.drag = 0.5f;
   e.sizeOverLife = {{0, 1}, {1, 0}};
   e.colorOverLife = {{0, 1, 1, 1, 1}, {0.5f, 1, 0.5f, 0, 1}, {1, 1, 0, 0, 0}};
-  if (turbulent) e.turbulence = {5, 5, 5};
-  if (turning) e.spin = {-5, 5};
-  if (stretched) e.stretch = 0.1f;
   return e;
 }
+
+struct Kind {
+  const char* name;
+  void (*change)(Effect&);
+};
+
+static const Kind kKinds[] = {
+    {"plain", [](Effect&) {}},
+    {"turbulence", [](Effect& e) { e.turbulence = {5, 5, 5}; }},
+    {"flow", [](Effect& e) { e.flow = {5, 3, 0.1f}; }},
+    {"one force", [](Effect& e) { e.forces = {Force{{0, 0, -20}, 5, 5}}; }},
+    {"turning", [](Effect& e) { e.spin = {-5, 5}; }},
+    {"stretched", [](Effect& e) { e.stretch = 0.1f; }},
+    {"tumbling", [](Effect& e) { e.spin = {-5, 5}, e.tumble = true; }},
+    {"sorted", [](Effect& e) { e.sorted = true; }},
+};
 
 int main(int count, char** args) {
   // The pool first, or its threads would be born tied to this core.
@@ -83,22 +96,23 @@ int main(int count, char** args) {
   openMeter(count > 1 ? std::atoi(args[1]) : 0);
   const Camera camera{Mat4::perspective(1.5707963f, 0.5f, 0.1f, 100), 1000, 2000};
   const float dt = 1 / 60.0f;
-  const char* kNames[] = {"plain", "turbulence", "turning", "stretched"};
 
   std::printf("%8s %-22s %9s %9s %9s\n", "", "a particle, one thread", "instances", "triangles", "3D triang");
   for (int n : {100, 1000, 10000, 50000}) {
     std::vector<Instance> out(n);
-    std::vector<Vec3> tips(n);
+    std::vector<Vec4> poses(n);
     std::vector<float> p(static_cast<size_t>(n) * kTriangleFloats), c(p);
-    for (int kind = 0; kind < 4; kind++) {
+    for (const Kind& kind : kKinds) {
+      Effect e = fountain();
+      kind.change(e);
       ParticleSystem s(n);
       s.setThreads(1);
-      s.setEffect(fountain(kind == 1, kind == 2, kind == 3));
+      s.setEffect(e);
       s.burst(n, {0, 0, -20});
-      const double a = median(cost, [&] { s.update(dt, out.data(), s.stretched() ? tips.data() : nullptr); });
+      const double a = median(cost, [&] { s.update(dt, out.data(), s.posed() ? poses.data() : nullptr, &camera); });
       const double b = median(cost, [&] { s.update(dt, p.data(), c.data(), nullptr); });
       const double d = median(cost, [&] { s.update(dt, p.data(), c.data(), &camera); });
-      std::printf("%8d %-22s %9.1f %9.1f %9.1f\n", n, kNames[kind], a / n, b / n, d / n);
+      std::printf("%8d %-22s %9.1f %9.1f %9.1f\n", n, kind.name, a / n, b / n, d / n);
     }
   }
 
@@ -109,7 +123,9 @@ int main(int count, char** args) {
     for (int k = 1; k <= threads; k++) {
       ParticleSystem s(n);
       s.setThreads(k);
-      s.setEffect(fountain(true, true));
+      Effect e = fountain();
+      e.turbulence = {5, 5, 5};
+      s.setEffect(e);
       s.burst(n, {});
       std::vector<double> all;
       for (int i = 0; i < 60; i++) {
