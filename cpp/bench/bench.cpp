@@ -84,6 +84,7 @@ static const Kind kKinds[] = {
     {"turbulence", [](Effect& e) { e.turbulence = {5, 5, 5}; }},
     {"flow", [](Effect& e) { e.flow = {5, 3, 0.1f}; }},
     {"one force", [](Effect& e) { e.forces = {Force{{0, 0, -20}, 5, 5}}; }},
+    {"one ground", [](Effect& e) { e.grounds = {Ground{{0, -30, 0}}}; }},
     {"turning", [](Effect& e) { e.spin = {-5, 5}; }},
     {"stretched", [](Effect& e) { e.stretch = 0.1f; }},
     {"tumbling", [](Effect& e) { e.spin = {-5, 5}, e.tumble = true; }},

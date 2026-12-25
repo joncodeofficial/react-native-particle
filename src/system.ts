@@ -11,6 +11,8 @@ export interface SystemOptions {
   capacity?: number
   /** Particles born a second. 0 at first: only bursts. */
   rate?: number
+  /** Particles born for each unit the emitter moves. 0 at first. */
+  rateAlong?: number
   /** Where the emitter starts. */
   position?: { x: number; y: number; z?: number }
   /** The same seed and the same frames give the same particles. */
@@ -31,6 +33,7 @@ export function createParticleSystem(
   const seed = options.seed ?? Math.floor(Math.random() * 0xffffffff)
   const system = factory.create(toNative(effect), capacity, seed, threads)
   system.rate = rate
+  system.rateAlong = options.rateAlong ?? 0
   if (position) {
     system.placeEmitter(position.x, position.y, position.z)
   }

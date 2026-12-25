@@ -21,6 +21,13 @@ function fill(color: string): SkPaint {
   return paint;
 }
 
+function stroke(color: string, width: number) {
+  const paint = fill(color);
+  paint.setStyle(PaintStyle.Stroke);
+  paint.setStrokeWidth(width);
+  return paint;
+}
+
 const PUFF = 128;
 const FRAMES = 24;
 const HOLE_FROM = 0.6; // of its life
@@ -110,9 +117,7 @@ export const chunks: SpriteSheet = {
     canvas.save();
     canvas.clipPath(piece, ClipOp.Intersect, true);
     canvas.drawRect(Skia.XYWHRect(0, 0, 64, 24), fill('white'));
-    const rim = fill('#5c5c5c');
-    rim.setStyle(PaintStyle.Stroke);
-    rim.setStrokeWidth(13);
+    const rim = stroke('#5c5c5c', 13);
     canvas.drawPath(piece, rim);
     canvas.restore();
   }),
@@ -213,3 +218,22 @@ export const smokeTexture: SpriteSheet = {
   rows: 2,
   random: true,
 };
+
+const RIM = 96;
+
+/** Almost clear, with a rim and two shines. */
+export const bubble = createSpriteSheet(1, RIM, canvas => {
+  const middle = RIM / 2;
+  canvas.drawCircle(middle, middle, 43, fill('#9fdcff1c'));
+  const rim = stroke('#bfeaffd0', 3);
+  canvas.drawCircle(middle, middle, 43, rim);
+  const inner = stroke('#c9a6ff50', 6);
+  canvas.drawCircle(middle, middle, 38, inner);
+  canvas.drawOval(Skia.XYWHRect(24, 18, 22, 13), fill('#ffffffe0'));
+  canvas.drawCircle(68, 70, 4, fill('#ffffffa0'));
+});
+
+export const ring = createSpriteSheet(1, RIM, canvas => {
+  const line = stroke('white', 7);
+  canvas.drawCircle(RIM / 2, RIM / 2, 42, line);
+});

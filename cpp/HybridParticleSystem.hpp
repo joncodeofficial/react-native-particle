@@ -19,15 +19,19 @@ class HybridParticleSystem : public HybridParticleSystemSpec {
   double getCapacity() override;
   double getRate() override;
   void setRate(double rate) override;
+  double getRateAlong() override;
+  void setRateAlong(double rate) override;
   void moveEmitter(double x, double y, std::optional<double> z) override;
   void placeEmitter(double x, double y, std::optional<double> z) override;
   void burst(double count, double x, double y, std::optional<double> z) override;
   void clear() override;
   void moveForce(double index, double x, double y, std::optional<double> z) override;
+  void placeGround(double index, const NativeVec3& position, const NativeVec3& normal) override;
   void throwAtDeath(const std::shared_ptr<HybridParticleSystemSpec>& child, double count,
                     std::optional<double> inherit) override;
   void throwAlong(const std::shared_ptr<HybridParticleSystemSpec>& child, double rate,
                   std::optional<double> inherit) override;
+  ParticleEvents takeEvents() override;
   double updateInstances(double dt, const std::optional<Camera>& camera) override;
   double updateTriangles(double dt, const std::optional<Camera>& camera) override;
   std::shared_ptr<ArrayBuffer> getInstances() override;
@@ -50,13 +54,14 @@ class HybridParticleSystem : public HybridParticleSystemSpec {
     std::weak_ptr<HybridParticleSystem> system;
     float inherit = 0;
   };
-  static Child childOf(const std::shared_ptr<HybridParticleSystemSpec>& system, std::optional<double> inherit);
+  void throwTo(const std::shared_ptr<HybridParticleSystemSpec>& child, double count, std::optional<double> inherit,
+               bool along);
   // Moves the particles and passes on what they throw, once unlocked: a child may be this same system.
   template <class Update> double advance(Update update);
 
   std::mutex _mutex;
-  Child _atDeath, _along;
   ::particle::ParticleSystem _system;
+  std::vector<Child> _children;  // one for each of its throws
   Buffer<::particle::Instance> _instances;
   Buffer<::particle::Vec4> _poses;
   Buffer<float> _positions, _corners;

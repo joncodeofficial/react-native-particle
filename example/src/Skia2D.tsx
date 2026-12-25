@@ -8,6 +8,7 @@ import {
 import { createParticleSystem } from 'react-native-particle';
 import { Particles } from 'react-native-particle/skia';
 import { Canvas } from 'react-native-skia';
+import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
 import { Chips } from './Chips';
 import { Meter } from './Meter';
@@ -82,8 +83,22 @@ function Stage({ demo }: { demo: Demo }) {
     return () => clearInterval(timer);
   }, [layers, burst, width, height]);
 
+  // Faster and slower, for the trail to prove it has no gaps.
+  const flying = useSharedValue(demo.flies ?? false);
+  useFrameCallback(({ timeSinceFirstFrame }) => {
+    if (flying.value) {
+      const t =
+        timeSinceFirstFrame / 1000 + Math.sin(timeSinceFirstFrame / 700);
+      system.moveEmitter(
+        width * (0.5 + 0.36 * Math.sin(t * 2.6)),
+        height * (0.45 + 0.24 * Math.sin(t * 3.9)),
+      );
+    }
+  });
+
   const touch = ({ nativeEvent }: GestureResponderEvent) => {
     const { locationX: x, locationY: y } = nativeEvent;
+    flying.value = false;
     system.placeEmitter(x, y);
     if (magnet) {
       system.moveForce(0, x, y);

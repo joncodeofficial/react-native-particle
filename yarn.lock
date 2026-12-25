@@ -10374,10 +10374,13 @@ __metadata:
     react-native-nitro-modules: ">=0.37.0"
     react-native-reanimated: ">=4.0.0"
     react-native-skia: ">=3.0.0"
+    react-native-worklets: ">=0.5.0"
   peerDependenciesMeta:
     react-native-reanimated:
       optional: true
     react-native-skia:
+      optional: true
+    react-native-worklets:
       optional: true
   languageName: unknown
   linkType: soft

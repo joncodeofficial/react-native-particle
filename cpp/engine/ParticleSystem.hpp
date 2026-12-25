@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <mutex>
+#include <utility>
 #include <vector>
 
 #include "Effect.hpp"
@@ -35,6 +37,33 @@ struct Birth {
   int count;
 };
 
+// What each particle throws: `count` when it dies, or `count` a second along its way.
+struct Throw {
+  float count = 0;
+  bool along = false;
+  std::vector<Birth> births{};  // those of the last update
+};
+
+// How many times something has happened, and where and how fast it was for the fastest one.
+struct Event {
+  int count = 0;
+  Vec3 at;
+  float speed = 0;
+
+  void add(const Event& other) {
+    if (other.count > 0 && (count == 0 || other.speed > speed)) {
+      at = other.at;
+      speed = other.speed;
+    }
+    count += other.count;
+  }
+};
+
+struct Events {
+  Event deaths;
+  Event touches;  // of a ground, landing on it: neither resting nor sliding
+};
+
 // The particles of one effect. No drawing, no clock, no threads of its own.
 class ParticleSystem {
  public:
@@ -54,6 +83,9 @@ class ParticleSystem {
   // `rate` a second from the emitter; between two frames they are born along its way.
   void setRate(float rate) { _rate = rate; }
   float rate() const { return _rate; }
+  // The same for each unit the emitter moves, however fast: a trail with no gaps.
+  void setRateAlong(float rate) { _rateAlong = rate; }
+  float rateAlong() const { return _rateAlong; }
   void moveEmitter(Vec3 to) { _emitter = to; }
   // There without a trail behind.
   void placeEmitter(Vec3 at) { _emitter = _emitterBefore = at; }
@@ -62,11 +94,19 @@ class ParticleSystem {
     if (index < _effect.forces.size()) _effect.forces[index].position = to;
   }
 
-  // What each one throws: this many when it dies, and this many a second on its way. After each update, in the lists.
-  void throwAtDeath(int count) { _atDeath = count; }
-  void throwAlong(float rate) { _along = rate; }
-  const std::vector<Birth>& deaths() const { return _deaths; }
-  const std::vector<Birth>& trails() const { return _trails; }
+  void placeGround(size_t index, Vec3 position, Vec3 normal) {
+    if (index < _effect.grounds.size()) {
+      _effect.grounds[index].position = position;
+      _effect.grounds[index].normal = normal;
+      square(_effect.grounds[index]);
+    }
+  }
+
+  // To add, change or take away; after each update, their births are for other systems to `burst`.
+  std::vector<Throw>& throws() { return _throws; }
+
+  // What has happened since the last time.
+  Events takeEvents() { return std::exchange(_events, {}); }
 
   // One frame: buries the old, gives birth, moves all and writes them. Returns how many there are.
   // `poses`, if the effect stretches or tumbles: from each particle's centre to its tip, besides its size, and a 0; or
@@ -97,14 +137,16 @@ class ParticleSystem {
   void bury(float dt);
   void prepare(float dt);
   int run(Frame frame, float dt);
+  static void square(Ground& ground);
   void sort(const Camera& camera);
-  void leaveTrails(float dt);
+  void leaveTrail(Throw& thrown, float dt);
   // Motion.cpp
   void move(const Frame& frame, int chunk, int from, int to);
   void applyForce(const Force& force, float dt, int from, int to);
   void applyFlow(float dt, int from, int to);
   bool gliding() const { return _pose == Pose::Tumbled && _effect.glide > 0; }
   void glide(float dt, int from, int to);
+  void collide(const Ground& ground, float dt, int from, int to);
   template <bool Turbulent> void integrate(const Frame& frame, int chunk, int from, int to);
   // Output.cpp
   void write(const Frame& frame, int from, int to);
@@ -123,11 +165,11 @@ class ParticleSystem {
   Pose _pose = Pose::Straight;
   Effect _effect;
   Vec3 _emitter, _emitterBefore;
-  float _rate = 0, _owed = 0;
+  float _rate = 0, _rateAlong = 0, _owed = 0;
   float _flowTurn = 0;  // where the flow is in its changes, from 0 to 1
-  int _atDeath = 0;
-  float _along = 0;
-  std::vector<Birth> _deaths, _trails;
+  std::vector<Throw> _throws;
+  Events _events;
+  std::mutex _touching;  // several threads may move particles
   // To sort.
   std::vector<float> _depth;
   std::vector<uint16_t> _keys;

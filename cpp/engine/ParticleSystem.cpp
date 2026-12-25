@@ -36,6 +36,11 @@ uint32_t pack(float r, float g, float b, float a) {
   return byte(r) | byte(g) << 8 | byte(b) << 16 | byte(a) << 24;
 }
 
+// Of length 1, or 0 if it has no direction.
+Vec3 unit(Vec3 way) {
+  return dot(way, way) > 1.0e-12f ? normalize(way) : Vec3();
+}
+
 }  // namespace
 
 ParticleSystem::ParticleSystem(int capacity, uint32_t seed)
@@ -57,6 +62,15 @@ void ParticleSystem::setEffect(const Effect& effect) {
     for (Force& force : _effect.forces) {
       force.axis = Vec3(0, 0, 1);
     }
+    for (Ground& ground : _effect.grounds) {
+      ground.along = Vec3(0, 0, 1);
+    }
+  }
+  for (Force& force : _effect.forces) {
+    force.axis = unit(force.axis);
+  }
+  for (Ground& ground : _effect.grounds) {
+    square(ground);
   }
   const bool turned = effect.rotation.min != 0 || effect.rotation.max != 0 || effect.spin.min != 0 || effect.spin.max != 0;
   _pose = effect.tumble ? Pose::Tumbled : effect.stretch != 0 ? Pose::Stretched : turned ? Pose::Turned : Pose::Straight;
@@ -183,8 +197,11 @@ void ParticleSystem::bury(float dt) {
   int kept = first;
   for (int i = first; i < _count;) {
     while (i < _count && !(age[i] < 1)) {
-      if (_atDeath > 0) {
-        _deaths.push_back({place(i), velocity(i), _atDeath});
+      _events.deaths.add({1, place(i), length(velocity(i))});
+      for (Throw& thrown : _throws) {
+        if (!thrown.along) {
+          thrown.births.push_back({place(i), velocity(i), static_cast<int>(thrown.count)});
+        }
       }
       i++;
     }
@@ -207,11 +224,13 @@ void ParticleSystem::bury(float dt) {
 void ParticleSystem::prepare(float dt) {
   _frame++;
   _flowTurn = std::fmod(_flowTurn + _effect.flow.speed * dt, 1.0f);
-  _deaths.clear();
-  _trails.clear();
+  for (Throw& thrown : _throws) {
+    thrown.births.clear();
+  }
   bury(dt);
-  if (_rate > 0) {
-    _owed += _rate * dt;
+  const float moved = _rateAlong > 0 ? length(_emitter - _emitterBefore) : 0;
+  if (_rate > 0 || moved > 0) {
+    _owed += _rate * dt + _rateAlong * moved;
     const int due = static_cast<int>(_owed), born = std::min(due, _capacity - _count);
     _owed -= static_cast<float>(due);
     for (int i = 0; i < born; i++) {
@@ -222,12 +241,24 @@ void ParticleSystem::prepare(float dt) {
   _emitterBefore = _emitter;
 }
 
+// Its normal of length 1, and its length on it.
+void ParticleSystem::square(Ground& ground) {
+  ground.normal = unit(ground.normal);
+  const auto onIt = [&](Vec3 way) { return way - ground.normal * dot(way, ground.normal); };
+  Vec3 along = onIt(ground.along);
+  if (dot(along, along) < 1.0e-6f) {
+    // Upright, its length has no direction left: any will do.
+    along = onIt(Vec3(ground.normal.z(), ground.normal.x(), ground.normal.y()));
+  }
+  ground.along = unit(along);
+}
+
 // Each one lets go of some along the way it has just made.
-void ParticleSystem::leaveTrails(float dt) {
+void ParticleSystem::leaveTrail(Throw& thrown, float dt) {
   for (int i = 0; i < _count; i++) {
-    const int count = static_cast<int>(_along * dt + random());
+    const int count = static_cast<int>(thrown.count * dt + random());
     for (int k = 0; k < count; k++) {
-      _trails.push_back({place(i) - velocity(i) * (dt * random()), velocity(i), 1});
+      thrown.births.push_back({place(i) - velocity(i) * (dt * random()), velocity(i), 1});
     }
   }
 }
@@ -311,8 +342,10 @@ int ParticleSystem::run(Frame frame, float dt) {
     ThreadPool& pool = ThreadPool::shared();
     pool.run(chunks, _threads == 0 ? pool.threads() : _threads, job, &frame);
   }
-  if (_along > 0) {
-    leaveTrails(dt);
+  for (Throw& thrown : _throws) {
+    if (thrown.along) {
+      leaveTrail(thrown, dt);
+    }
   }
   return _count;
 }

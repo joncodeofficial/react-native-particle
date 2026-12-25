@@ -30,6 +30,18 @@ struct Force {
   Vec3 axis{0, 0, 1};
   float radius = 0;
   float absorb = 0;  // those that come this near die
+  bool line = false;  // from the whole line of `axis`, not only from `position`
+};
+
+// A flat ground, seen from the side `normal` looks to. Particles only know of it: nothing else is in their way.
+struct Ground {
+  Vec3 position;  // its middle
+  Vec3 normal{0, 1, 0};
+  Vec3 along{0, 0, 1};  // where its length goes
+  float width = 0, length = 0;  // 0: endless
+  float bounce = 0;  // share of the speed against it they come back with
+  float friction = 0;  // how much it brakes them, for how hard they touch it; over a slope's tangent, they stop
+  bool kills = false;  // they die as they touch it
 };
 
 // Currents that change little by little from place to place and with time.
@@ -67,6 +79,7 @@ struct Effect {
   int variants = 1;  // pictures to choose from: each particle takes one
 
   std::vector<Force> forces;
+  std::vector<Ground> grounds;
   Flow flow;
   bool sorted = false;  // with a camera, the far ones first
 };
