@@ -12,6 +12,7 @@ import { Chips } from './Chips';
 import { Meter } from './Meter';
 import { orbit } from './camera';
 import { fountain, halo, paper, smoke } from './effects';
+import { papers } from './sheets';
 
 type SceneProps = Required<Pick<ParticlesProps, 'camera'>>;
 
@@ -50,7 +51,7 @@ function Paper({ camera }: SceneProps) {
   return (
     <>
       <Canvas style={StyleSheet.absoluteFill}>
-        <Particles system={system} camera={camera} sprite="square" />
+        <Particles system={system} camera={camera} sprite={papers} shine={1} />
       </Canvas>
       <Meter systems={[system]} />
     </>

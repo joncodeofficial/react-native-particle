@@ -1,12 +1,12 @@
 import type { Effect, SystemOptions } from 'react-native-particle';
 import type { ParticlesProps } from 'react-native-particle/skia';
-import { explosionSheet } from './explosionSheet';
+import { PAPERS, explosion, papers } from './sheets';
 
 export interface Demo {
   name: string;
   effect: Effect;
   options: SystemOptions;
-  look?: Pick<ParticlesProps, 'sprite' | 'additive'>;
+  look?: Pick<ParticlesProps, 'sprite' | 'additive' | 'shine'>;
   /** This many at once where the screen is touched, and now and then on their own. */
   burst?: number;
   /** Its first force follows the finger, instead of the emitter. */
@@ -90,25 +90,33 @@ export const flat: Demo[] = [
   {
     name: 'Confetti',
     effect: {
-      life: [2.2, 3.6],
-      velocity: { x: [-60, 60], y: [-820, -420] },
-      speed: [0, 320],
-      gravity: { y: 760 },
-      turbulence: 900,
-      drag: 1.1,
-      size: [9, 16],
+      life: [3.5, 6],
+      velocity: { x: [-260, 260], y: [-1900, -500] },
+      speed: [0, 500],
+      gravity: { y: 480 },
+      drag: 3,
+      flow: { strength: 160, size: 340, speed: 0.15 },
+      size: [14, 24],
+      sizeOverLife: [
+        [0, 0.3],
+        [0.04, 1],
+        [1, 1],
+      ],
       colorOverLife: [
         [0, 'white'],
-        [0.85, 'white'],
+        [0.9, 'white'],
         [1, 'transparent'],
       ],
       tints: PARTY,
       rotation: [0, 360],
-      spin: [-540, 540],
+      spin: [-520, 520],
+      tumble: true,
+      glide: 0.85,
+      variants: PAPERS,
     },
-    options: { capacity: 3000, rate: 90 },
-    look: { sprite: 'square' },
-    burst: 250,
+    options: { capacity: 3000 },
+    look: { sprite: papers, shine: 1 },
+    burst: 220,
   },
   {
     name: 'Snow',
@@ -249,7 +257,7 @@ export const flat: Demo[] = [
       rotation: [0, 360],
     },
     options: { capacity: 60 },
-    look: { sprite: explosionSheet() },
+    look: { sprite: explosion },
     burst: 2,
   },
 ];
@@ -303,10 +311,12 @@ export const paper: Effect = {
   is3D: true,
   shape: { type: 'box', width: 7, height: 1, depth: 7 },
   life: [4, 6],
-  velocity: { y: [-1.4, -0.7] },
-  flow: { strength: 2, size: 5, speed: 0.1 },
-  drag: 0.3,
-  size: [0.15, 0.3],
+  flow: { strength: 1, size: 5, speed: 0.1 },
+  gravity: { y: -3.2 },
+  drag: 2.6,
+  glide: 0.85,
+  variants: PAPERS,
+  size: [0.2, 0.34],
   colorOverLife: [
     [0, '#ffffff00'],
     [0.05, '#ffffff'],
