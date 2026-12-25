@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.1.0](https://github.com/joncodeofficial/react-native-particle/compare/v2.0.0...v2.1.0) (2026-12-25)
+
+### Features
+
+* forces, currents, thrown particles, tumbling, sorting and sprite sheets ([753436a](https://github.com/joncodeofficial/react-native-particle/commit/753436a127ab611f5bcca0407c5551c0fed43fb8))
+* images by themselves as sprites ([04b6c49](https://github.com/joncodeofficial/react-native-particle/commit/04b6c49ee700dc43160429d44ab5c6bcfb678deb))
+* paper that glides and shines, and mixed pictures ([45b2742](https://github.com/joncodeofficial/react-native-particle/commit/45b274217c12fb7d8aac45f4d7fb165d69538806))
+* particles that stretch along their way ([7298f09](https://github.com/joncodeofficial/react-native-particle/commit/7298f09cefb1a92eacfa9e3a16c24c39a87cd78e))
+
+### Documentation
+
+* confetti ([04d2adc](https://github.com/joncodeofficial/react-native-particle/commit/04d2adcb3d88385919c264bdd3538330a6fa3e4f))
+* images ([7d305d3](https://github.com/joncodeofficial/react-native-particle/commit/7d305d3c912da3fea8c788e7bae7cb58e1e2677f))
+* the new features and what they cost ([57ba61d](https://github.com/joncodeofficial/react-native-particle/commit/57ba61d88c030dbfe6c1c8bf78c5fff5e0cd1274))
+
 ## [2.0.0](https://github.com/joncodeofficial/react-native-particle/compare/v1.0.2...v2.0.0) (2026-12-25)
 
 ### ⚠ BREAKING CHANGES
