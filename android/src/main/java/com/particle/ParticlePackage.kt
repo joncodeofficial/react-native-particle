@@ -1,21 +1,16 @@
-package com.particle;
+package com.particle
 
-import com.facebook.react.BaseReactPackage;
-import com.facebook.react.bridge.NativeModule;
-import com.facebook.react.bridge.ReactApplicationContext;
-import com.facebook.react.module.model.ReactModuleInfoProvider;
-import com.facebook.react.uimanager.ViewManager;
-import com.margelo.nitro.particle.ParticleOnLoad;
-import com.margelo.nitro.particle.views.HybridParticleCanvasViewManager;
+import com.facebook.react.BaseReactPackage
+import com.facebook.react.bridge.NativeModule
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.module.model.ReactModuleInfoProvider
+import com.margelo.nitro.particle.ParticleOnLoad
 
-public class ParticlePackage : BaseReactPackage() {
+// It has no modules of its own: React Native finds the library by it, and it loads the C++.
+class ParticlePackage : BaseReactPackage() {
   override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? = null
 
-  override fun getReactModuleInfoProvider(): ReactModuleInfoProvider = ReactModuleInfoProvider { emptyMap() }
-
-  override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> {
-    return listOf(HybridParticleCanvasViewManager())
-  }
+  override fun getReactModuleInfoProvider() = ReactModuleInfoProvider { emptyMap() }
 
   companion object {
     init {

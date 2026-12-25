@@ -1,0 +1,69 @@
+#include "HybridParticleFactory.hpp"
+
+#include <algorithm>
+
+#include "HybridParticleSystem.hpp"
+
+namespace margelo::nitro::particle {
+
+namespace {
+
+// More than any phone draws; the memory is taken at once.
+constexpr double kMaxCapacity = 1'000'000;
+
+// The two lists are written in the same order.
+static_assert(static_cast<int>(NativeShape::SHELL) == static_cast<int>(::particle::Shape::Shell));
+static_assert(static_cast<int>(NativePlane::YZ) == static_cast<int>(::particle::Plane::YZ));
+
+::particle::Vec3 vec3(const NativeVec3& v) {
+  return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)};
+}
+
+::particle::Range range(const NativeRange& r) { return {static_cast<float>(r.min), static_cast<float>(r.max)}; }
+
+std::vector<::particle::ColorStop> colors(const std::vector<NativeColorStop>& stops) {
+  std::vector<::particle::ColorStop> all;
+  all.reserve(stops.size());
+  for (const auto& s : stops) {
+    all.push_back({static_cast<float>(s.at), static_cast<float>(s.r), static_cast<float>(s.g), static_cast<float>(s.b),
+                   static_cast<float>(s.a)});
+  }
+  return all;
+}
+
+::particle::Effect toEngine(const NativeEffect& n) {
+  ::particle::Effect e;
+  e.flat = n.flat;
+  e.shape = static_cast<::particle::Shape>(n.shape);
+  e.plane = static_cast<::particle::Plane>(n.plane);
+  e.radius = static_cast<float>(n.radius);
+  e.box = vec3(n.box);
+  e.life = range(n.life);
+  e.velocityX = range(n.velocityX);
+  e.velocityY = range(n.velocityY);
+  e.velocityZ = range(n.velocityZ);
+  e.speed = range(n.speed);
+  e.gravity = vec3(n.gravity);
+  e.drag = static_cast<float>(n.drag);
+  e.turbulence = vec3(n.turbulence);
+  e.size = range(n.size);
+  for (const auto& s : n.sizeOverLife) {
+    e.sizeOverLife.push_back({static_cast<float>(s.at), static_cast<float>(s.scale)});
+  }
+  e.colorOverLife = colors(n.colorOverLife);
+  e.tints = colors(n.tints);
+  e.rotation = range(n.rotation);
+  e.spin = range(n.spin);
+  return e;
+}
+
+}  // namespace
+
+std::shared_ptr<HybridParticleSystemSpec> HybridParticleFactory::create(const NativeEffect& effect, double capacity,
+                                                                        double seed, double threads) {
+  return std::make_shared<HybridParticleSystem>(toEngine(effect), static_cast<int>(std::clamp(capacity, 1.0, kMaxCapacity)),
+                                                static_cast<uint32_t>(std::clamp(seed, 0.0, 4294967295.0)),
+                                                static_cast<int>(std::clamp(threads, 0.0, 64.0)));
+}
+
+}  // namespace margelo::nitro::particle
