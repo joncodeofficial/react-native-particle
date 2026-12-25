@@ -75,10 +75,11 @@ namespace margelo::nitro::particle {
     std::vector<NativeColorStop> tints     SWIFT_PRIVATE;
     NativeRange rotation     SWIFT_PRIVATE;
     NativeRange spin     SWIFT_PRIVATE;
+    double stretch     SWIFT_PRIVATE;
 
   public:
     NativeEffect() = default;
-    explicit NativeEffect(bool flat, NativeShape shape, NativePlane plane, double radius, NativeVec3 box, NativeRange life, NativeRange velocityX, NativeRange velocityY, NativeRange velocityZ, NativeRange speed, NativeVec3 gravity, double drag, NativeVec3 turbulence, NativeRange size, std::vector<NativeSizeStop> sizeOverLife, std::vector<NativeColorStop> colorOverLife, std::vector<NativeColorStop> tints, NativeRange rotation, NativeRange spin): flat(flat), shape(shape), plane(plane), radius(radius), box(box), life(life), velocityX(velocityX), velocityY(velocityY), velocityZ(velocityZ), speed(speed), gravity(gravity), drag(drag), turbulence(turbulence), size(size), sizeOverLife(sizeOverLife), colorOverLife(colorOverLife), tints(tints), rotation(rotation), spin(spin) {}
+    explicit NativeEffect(bool flat, NativeShape shape, NativePlane plane, double radius, NativeVec3 box, NativeRange life, NativeRange velocityX, NativeRange velocityY, NativeRange velocityZ, NativeRange speed, NativeVec3 gravity, double drag, NativeVec3 turbulence, NativeRange size, std::vector<NativeSizeStop> sizeOverLife, std::vector<NativeColorStop> colorOverLife, std::vector<NativeColorStop> tints, NativeRange rotation, NativeRange spin, double stretch): flat(flat), shape(shape), plane(plane), radius(radius), box(box), life(life), velocityX(velocityX), velocityY(velocityY), velocityZ(velocityZ), speed(speed), gravity(gravity), drag(drag), turbulence(turbulence), size(size), sizeOverLife(sizeOverLife), colorOverLife(colorOverLife), tints(tints), rotation(rotation), spin(spin), stretch(stretch) {}
 
   public:
     friend bool operator==(const NativeEffect& lhs, const NativeEffect& rhs) = default;
@@ -112,7 +113,8 @@ namespace margelo::nitro {
         JSIConverter<std::vector<margelo::nitro::particle::NativeColorStop>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "colorOverLife"))),
         JSIConverter<std::vector<margelo::nitro::particle::NativeColorStop>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "tints"))),
         JSIConverter<margelo::nitro::particle::NativeRange>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "rotation"))),
-        JSIConverter<margelo::nitro::particle::NativeRange>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "spin")))
+        JSIConverter<margelo::nitro::particle::NativeRange>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "spin"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "stretch")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::particle::NativeEffect& arg) {
@@ -136,6 +138,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "tints"), JSIConverter<std::vector<margelo::nitro::particle::NativeColorStop>>::toJSI(runtime, arg.tints));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "rotation"), JSIConverter<margelo::nitro::particle::NativeRange>::toJSI(runtime, arg.rotation));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "spin"), JSIConverter<margelo::nitro::particle::NativeRange>::toJSI(runtime, arg.spin));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "stretch"), JSIConverter<double>::toJSI(runtime, arg.stretch));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -165,6 +168,7 @@ namespace margelo::nitro {
       if (!JSIConverter<std::vector<margelo::nitro::particle::NativeColorStop>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "tints")))) return false;
       if (!JSIConverter<margelo::nitro::particle::NativeRange>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "rotation")))) return false;
       if (!JSIConverter<margelo::nitro::particle::NativeRange>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "spin")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "stretch")))) return false;
       return true;
     }
   };

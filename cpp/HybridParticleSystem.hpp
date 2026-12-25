@@ -26,6 +26,7 @@ class HybridParticleSystem : public HybridParticleSystemSpec {
   double updateInstances(double dt) override;
   double updateTriangles(double dt, const std::optional<Camera>& camera) override;
   std::shared_ptr<ArrayBuffer> getInstances() override;
+  std::shared_ptr<ArrayBuffer> getStretches() override;
   std::shared_ptr<ArrayBuffer> getPositions() override;
   std::shared_ptr<ArrayBuffer> getCorners() override;
   std::shared_ptr<ArrayBuffer> getColorTable() override;
@@ -42,6 +43,7 @@ class HybridParticleSystem : public HybridParticleSystemSpec {
   std::mutex _mutex;
   ::particle::ParticleSystem _system;
   Buffer<::particle::Instance> _instances;
+  Buffer<::particle::Vec3> _stretches;
   Buffer<float> _positions, _corners;
   Buffer<uint32_t> _colors;
 };

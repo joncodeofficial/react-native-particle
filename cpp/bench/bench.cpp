@@ -62,7 +62,7 @@ template <class Clock, class F> static double median(Clock clock, F f) {
   return static_cast<double>(all[75]);
 }
 
-static Effect fountain(bool turbulent, bool turning) {
+static Effect fountain(bool turbulent, bool turning, bool stretched = false) {
   Effect e;
   e.flat = false;
   e.life = {1000, 1000};
@@ -73,6 +73,7 @@ static Effect fountain(bool turbulent, bool turning) {
   e.colorOverLife = {{0, 1, 1, 1, 1}, {0.5f, 1, 0.5f, 0, 1}, {1, 1, 0, 0, 0}};
   if (turbulent) e.turbulence = {5, 5, 5};
   if (turning) e.spin = {-5, 5};
+  if (stretched) e.stretch = 0.1f;
   return e;
 }
 
@@ -82,20 +83,22 @@ int main(int count, char** args) {
   openMeter(count > 1 ? std::atoi(args[1]) : 0);
   const Camera camera{Mat4::perspective(1.5707963f, 0.5f, 0.1f, 100), 1000, 2000};
   const float dt = 1 / 60.0f;
+  const char* kNames[] = {"plain", "turbulence", "turning", "stretched"};
 
   std::printf("%8s %-22s %9s %9s %9s\n", "", "a particle, one thread", "instances", "triangles", "3D triang");
   for (int n : {100, 1000, 10000, 50000}) {
     std::vector<Instance> out(n);
+    std::vector<Vec3> tips(n);
     std::vector<float> p(static_cast<size_t>(n) * kTriangleFloats), c(p);
-    for (int kind = 0; kind < 3; kind++) {
+    for (int kind = 0; kind < 4; kind++) {
       ParticleSystem s(n);
       s.setThreads(1);
-      s.setEffect(fountain(kind == 1, kind == 2));
+      s.setEffect(fountain(kind == 1, kind == 2, kind == 3));
       s.burst(n, {0, 0, -20});
-      const double a = median(cost, [&] { s.update(dt, out.data()); });
+      const double a = median(cost, [&] { s.update(dt, out.data(), s.stretched() ? tips.data() : nullptr); });
       const double b = median(cost, [&] { s.update(dt, p.data(), c.data(), nullptr); });
       const double d = median(cost, [&] { s.update(dt, p.data(), c.data(), &camera); });
-      std::printf("%8d %-22s %9.1f %9.1f %9.1f\n", n, kind == 0 ? "plain" : kind == 1 ? "turbulence" : "turning", a / n, b / n, d / n);
+      std::printf("%8d %-22s %9.1f %9.1f %9.1f\n", n, kNames[kind], a / n, b / n, d / n);
     }
   }
 

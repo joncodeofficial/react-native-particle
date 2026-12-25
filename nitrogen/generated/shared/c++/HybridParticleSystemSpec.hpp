@@ -52,6 +52,7 @@ namespace margelo::nitro::particle {
       virtual double getRate() = 0;
       virtual void setRate(double rate) = 0;
       virtual std::shared_ptr<ArrayBuffer> getInstances() = 0;
+      virtual std::shared_ptr<ArrayBuffer> getStretches() = 0;
       virtual std::shared_ptr<ArrayBuffer> getPositions() = 0;
       virtual std::shared_ptr<ArrayBuffer> getCorners() = 0;
       virtual std::shared_ptr<ArrayBuffer> getColorTable() = 0;

@@ -43,6 +43,7 @@ struct Effect {
   std::vector<ColorStop> tints;  // each particle takes one, times its colour (`at` unused); empty: none
 
   Range rotation, spin;  // radians, radians a second
+  float stretch = 0;  // drawn along its way, longer by what it travels in these seconds; instead of its rotation
 };
 
 }  // namespace particle

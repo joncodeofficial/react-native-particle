@@ -64,6 +64,7 @@ struct ParticleSystem::Frame {
   ParticleSystem* system = nullptr;
   float dt = 0, keep = 1;  // `keep`: the share of the speed left after dt
   Instance* instances = nullptr;
+  Vec3* stretches = nullptr;
   float *positions = nullptr, *corners = nullptr;
   const Camera* camera = nullptr;
 };
@@ -85,7 +86,8 @@ void ParticleSystem::setEffect(const Effect& effect) {
     _effect.turbulence = effect.turbulence * onXY;
     _effect.velocityZ = {};
   }
-  _turning = effect.rotation.min != 0 || effect.rotation.max != 0 || effect.spin.min != 0 || effect.spin.max != 0;
+  const bool turned = effect.rotation.min != 0 || effect.rotation.max != 0 || effect.spin.min != 0 || effect.spin.max != 0;
+  _pose = effect.stretch != 0 ? Pose::Stretched : turned ? Pose::Turned : Pose::Straight;
 
   // The curves, once: a particle only looks its life up.
   std::vector<SizeStop> sizes = effect.sizeOverLife;
@@ -258,7 +260,7 @@ template <bool Turbulent> void ParticleSystem::move(const Frame& frame, int chun
     store(py + i, mulAdd(y, dt, load(py + i)));
     store(pz + i, mulAdd(z, dt, load(pz + i)));
   }
-  if (_turning) {
+  if (_pose == Pose::Turned) {
     float *rotation = field(Rotation), *spin = field(Spin);
     for (int i = from; i < to; i += 4) {
       store(rotation + i, mulAdd(load(spin + i), dt, load(rotation + i)));
@@ -298,10 +300,25 @@ void ParticleSystem::writeInstances(Instance* out, int from, int to) {
   }
 }
 
-template <bool Turning, bool Projected> void ParticleSystem::writeTriangles(const Frame& frame, int from, int to) {
+void ParticleSystem::writeStretches(Vec3* out, int from, int to) {
+  const float *vx = field(VX), *vy = field(VY), *vz = field(VZ);
+  const F4 half = set(_effect.stretch * 0.5f);
+  for (int i = from; i < to; i += 4) {
+    F4 x = load(vx + i) * half, y = load(vy + i) * half, z = load(vz + i) * half, w = set(0.0f);
+    transpose(x, y, z, w);
+    const F4 all[4] = {x, y, z, w};
+    for (int k = 0, live = std::min(4, to - i); k < live; k++) {
+      out[i + k] = Vec3(all[k]);
+    }
+  }
+}
+
+template <ParticleSystem::Pose pose, bool Projected>
+void ParticleSystem::writeTriangles(const Frame& frame, int from, int to) {
   const float *px = field(X), *py = field(Y), *pz = field(Z), *size = field(Size), *age = field(Age);
-  const float *rotation = field(Rotation), *own = field(Random);
+  const float *rotation = field(Rotation), *own = field(Random), *vx = field(VX), *vy = field(VY), *vz = field(VZ);
   const F4 rows = set(static_cast<float>(kTableSize - 1)), tints = set(static_cast<float>(_tints)), one = set(1.0f);
+  const F4 stretch = set(_effect.stretch * 0.5f);
   const F4 zero = set(0.0f), half = set(0.5f), two = set(2.0f);
   F4 m[16], toX = zero, toY = zero, focal = zero;
   if (Projected) {
@@ -323,6 +340,12 @@ template <bool Turning, bool Projected> void ParticleSystem::writeTriangles(cons
     const U4 at = toInt(min(load(age + i), one) * rows);
     const F4 row = toFloat(at), tint = toFloat(toInt(load(own + i) * tints));
     F4 x = load(px + i), y = load(py + i), h = load(size + i) * scales(at) * half;
+    // From the centre to the tip, besides the size.
+    F4 tx = zero, ty = zero;
+    if (pose == Pose::Stretched) {
+      tx = load(vx + i) * stretch;
+      ty = load(vy + i) * stretch;
+    }
     if (Projected) {
       const F4 z = load(pz + i);
       const F4 cx = mulAdd(m[0], x, mulAdd(m[4], y, mulAdd(m[8], z, m[12])));
@@ -331,21 +354,36 @@ template <bool Turning, bool Projected> void ParticleSystem::writeTriangles(cons
       // Behind the camera, or on it: nothing to draw.
       const U4 behind = less(cw, set(1.0e-3f));
       const F4 inverse = one / max(cw, set(1.0e-3f));
-      x = select(behind, zero, mulAdd(cx * inverse, toX, toX));
-      y = select(behind, zero, cy * inverse * toY - toY);
+      const F4 sx = cx * inverse, sy = cy * inverse;
+      if (pose == Pose::Stretched) {
+        // The same on the canvas: how the projection changes along it.
+        const F4 tz = load(vz + i) * stretch;
+        const F4 dx = mulAdd(m[0], tx, mulAdd(m[4], ty, m[8] * tz)), dy = mulAdd(m[1], tx, mulAdd(m[5], ty, m[9] * tz));
+        const F4 dw = mulAdd(m[3], tx, mulAdd(m[7], ty, m[11] * tz));
+        tx = select(behind, zero, (dx - sx * dw) * inverse * toX);
+        ty = select(behind, zero, (dy - sy * dw) * inverse * toY);
+      }
+      x = select(behind, zero, mulAdd(sx, toX, toX));
+      y = select(behind, zero, sy * toY - toY);
       h = select(behind, zero, h * focal * inverse);
     }
-    // The half side, turned: (a, b) and (-b, a).
-    F4 a = h, b = zero;
-    if (Turning) {
+    // From the centre to the middle of two sides: u goes along (a, b) and v along (-q, p).
+    F4 p = h, q = zero;
+    if (pose == Pose::Turned) {
       F4 s, c;
       sinCos(load(rotation + i), s, c);
-      a = h * c;
-      b = h * s;
+      p = h * c;
+      q = h * s;
+    } else if (pose == Pose::Stretched) {
+      const F4 far = sqrt(mulAdd(tx, tx, ty * ty)), tiny = set(1.0e-6f);
+      const U4 still = less(far, tiny);
+      const F4 k = h / max(far, tiny);
+      p = select(still, h, tx * k);
+      q = select(still, zero, ty * k);
     }
-    const F4 sum = a + b, difference = a - b;
-    F4 x0 = x - difference, y0 = y - sum, x1 = x + sum, y1 = y - difference;
-    F4 x2 = x + difference, y2 = y + sum, x3 = x - sum, y3 = y + difference;
+    const F4 a = p + tx, b = q + ty;
+    F4 x0 = x - a + q, y0 = y - b - p, x1 = x + a + q, y1 = y + b - p;
+    F4 x2 = x + a - q, y2 = y + b + p, x3 = x - a - q, y3 = y - b + p;
     transpose(x0, y0, x1, y1);
     transpose(x2, y2, x3, y3);
     const F4 near[4] = {x0, y0, x1, y1}, far[4] = {x2, y2, x3, y3};
@@ -353,15 +391,27 @@ template <bool Turning, bool Projected> void ParticleSystem::writeTriangles(cons
     transpose(u, v, u2, v2);
     const F4 cell[4] = {u, v, u2, v2};
     for (int k = 0, live = std::min(4, to - i); k < live; k++) {
-      float* p = frame.positions + static_cast<size_t>(i + k) * kTriangleFloats;
-      store(p, near[k]);
-      store(p + 4, lowLow(far[k], near[k]));
-      store(p + 8, far[k]);
-      float* q = frame.corners + static_cast<size_t>(i + k) * kTriangleFloats;
-      store(q, cell[k] + corner[0]);
-      store(q + 4, cell[k] + corner[1]);
-      store(q + 8, cell[k] + corner[2]);
+      float* place = frame.positions + static_cast<size_t>(i + k) * kTriangleFloats;
+      store(place, near[k]);
+      store(place + 4, lowLow(far[k], near[k]));
+      store(place + 8, far[k]);
+      float* look = frame.corners + static_cast<size_t>(i + k) * kTriangleFloats;
+      store(look, cell[k] + corner[0]);
+      store(look + 4, cell[k] + corner[1]);
+      store(look + 8, cell[k] + corner[2]);
     }
+  }
+}
+
+void ParticleSystem::writeTriangles(const Frame& frame, int from, int to) {
+  const bool projected = frame.camera != nullptr;
+  switch (_pose) {
+    case Pose::Straight:
+      return projected ? writeTriangles<Pose::Straight, true>(frame, from, to) : writeTriangles<Pose::Straight, false>(frame, from, to);
+    case Pose::Turned:
+      return projected ? writeTriangles<Pose::Turned, true>(frame, from, to) : writeTriangles<Pose::Turned, false>(frame, from, to);
+    case Pose::Stretched:
+      return projected ? writeTriangles<Pose::Stretched, true>(frame, from, to) : writeTriangles<Pose::Stretched, false>(frame, from, to);
   }
 }
 
@@ -383,10 +433,11 @@ int ParticleSystem::run(Frame frame, float dt) {
     }
     if (f.instances) {
       s.writeInstances(f.instances, from, to);
-    } else if (f.camera) {
-      s._turning ? s.writeTriangles<true, true>(f, from, to) : s.writeTriangles<false, true>(f, from, to);
     } else {
-      s._turning ? s.writeTriangles<true, false>(f, from, to) : s.writeTriangles<false, false>(f, from, to);
+      s.writeTriangles(f, from, to);
+    }
+    if (f.stretches) {
+      s.writeStretches(f.stretches, from, to);
     }
   };
   const int chunks = (_count + kChunk - 1) / kChunk;
@@ -401,9 +452,10 @@ int ParticleSystem::run(Frame frame, float dt) {
   return _count;
 }
 
-int ParticleSystem::update(float dt, Instance* out) {
+int ParticleSystem::update(float dt, Instance* out, Vec3* stretches) {
   Frame frame;
   frame.instances = out;
+  frame.stretches = stretches;
   return run(frame, dt);
 }
 

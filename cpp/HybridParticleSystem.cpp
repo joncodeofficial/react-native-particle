@@ -58,7 +58,9 @@ void HybridParticleSystem::clear() {
 
 double HybridParticleSystem::updateInstances(double dt) {
   std::lock_guard lock(_mutex);
-  return _system.update(static_cast<float>(dt), take(_instances, _system.capacity()));
+  const size_t capacity = _system.capacity();
+  return _system.update(static_cast<float>(dt), take(_instances, capacity),
+                        _system.stretched() ? take(_stretches, capacity) : nullptr);
 }
 
 double HybridParticleSystem::updateTriangles(double dt, const std::optional<Camera>& camera) {
@@ -93,6 +95,11 @@ template <class T> std::shared_ptr<ArrayBuffer> HybridParticleSystem::share(Buff
 std::shared_ptr<ArrayBuffer> HybridParticleSystem::getInstances() {
   std::lock_guard lock(_mutex);
   return share(_instances, _system.capacity());
+}
+
+std::shared_ptr<ArrayBuffer> HybridParticleSystem::getStretches() {
+  std::lock_guard lock(_mutex);
+  return share(_stretches, _system.capacity());
 }
 
 std::shared_ptr<ArrayBuffer> HybridParticleSystem::getPositions() {

@@ -54,6 +54,7 @@ std::vector<::particle::ColorStop> colors(const std::vector<NativeColorStop>& st
   e.tints = colors(n.tints);
   e.rotation = range(n.rotation);
   e.spin = range(n.spin);
+  e.stretch = static_cast<float>(n.stretch);
   return e;
 }
 

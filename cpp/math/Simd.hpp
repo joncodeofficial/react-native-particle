@@ -33,6 +33,7 @@ inline F4 operator/(F4 a, F4 b) { return {vdivq_f32(a.v, b.v)}; }
 inline F4 mulAdd(F4 a, F4 b, F4 c) { return {vfmaq_f32(c.v, a.v, b.v)}; }  // a * b + c
 inline F4 min(F4 a, F4 b) { return {vminq_f32(a.v, b.v)}; }
 inline F4 max(F4 a, F4 b) { return {vmaxq_f32(a.v, b.v)}; }
+inline F4 sqrt(F4 a) { return {vsqrtq_f32(a.v)}; }
 inline U4 less(F4 a, F4 b) { return {vcltq_f32(a.v, b.v)}; }
 inline F4 select(U4 mask, F4 yes, F4 no) { return {vbslq_f32(mask.v, yes.v, no.v)}; }
 inline U4 set(uint32_t a) { return {vdupq_n_u32(a)}; }
@@ -79,6 +80,7 @@ inline F4 operator/(F4 a, F4 b) { return {_mm_div_ps(a.v, b.v)}; }
 inline F4 mulAdd(F4 a, F4 b, F4 c) { return a * b + c; }
 inline F4 min(F4 a, F4 b) { return {_mm_min_ps(a.v, b.v)}; }
 inline F4 max(F4 a, F4 b) { return {_mm_max_ps(a.v, b.v)}; }
+inline F4 sqrt(F4 a) { return {_mm_sqrt_ps(a.v)}; }
 inline U4 less(F4 a, F4 b) { return {_mm_castps_si128(_mm_cmplt_ps(a.v, b.v))}; }
 inline F4 select(U4 mask, F4 yes, F4 no) {
   const __m128 m = _mm_castsi128_ps(mask.v);
@@ -126,6 +128,7 @@ inline F4 operator/(F4 a, F4 b) { return lanes<F4>([&](int i) { return a.v[i] / 
 inline F4 mulAdd(F4 a, F4 b, F4 c) { return a * b + c; }
 inline F4 min(F4 a, F4 b) { return lanes<F4>([&](int i) { return a.v[i] < b.v[i] ? a.v[i] : b.v[i]; }); }
 inline F4 max(F4 a, F4 b) { return lanes<F4>([&](int i) { return a.v[i] > b.v[i] ? a.v[i] : b.v[i]; }); }
+inline F4 sqrt(F4 a) { return lanes<F4>([&](int i) { return std::sqrt(a.v[i]); }); }
 inline U4 less(F4 a, F4 b) { return lanes<U4>([&](int i) { return a.v[i] < b.v[i] ? ~0u : 0u; }); }
 inline F4 select(U4 mask, F4 yes, F4 no) { return lanes<F4>([&](int i) { return mask.v[i] ? yes.v[i] : no.v[i]; }); }
 inline U4 set(uint32_t a) { return {{a, a, a, a}}; }

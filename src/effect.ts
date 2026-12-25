@@ -50,6 +50,8 @@ export interface Effect {
   rotation?: Range
   /** Degrees a second. */
   spin?: Range
+  /** Drawn along its way, longer by what it travels in these seconds. Instead of `rotation`. */
+  stretch?: number
 }
 
 const range = (r: Range = 0, scale = 1): NativeRange =>
@@ -127,5 +129,6 @@ export function toNative(effect: Effect): NativeEffect {
     tints: effect.tints?.map((tint) => color(tint)) ?? [],
     rotation: range(effect.rotation, RADIANS),
     spin: range(effect.spin, RADIANS),
+    stretch: effect.stretch ?? 0,
   }
 }

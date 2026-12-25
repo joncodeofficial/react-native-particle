@@ -53,17 +53,20 @@ class ParticleSystem {
   void clear();
 
   // One frame: buries the old, gives birth, moves all and writes them. Returns how many there are.
-  int update(float dt, Instance* out);
+  // `stretches`, if the effect has stretch: from each particle's centre to its tip, besides its size.
+  int update(float dt, Instance* out, Vec3* stretches = nullptr);
   int update(float dt, float* positions, float* corners, const Camera* camera);
 
   int count() const { return _count; }
   int capacity() const { return _capacity; }
+  bool stretched() const { return _effect.stretch != 0; }
   int tints() const { return _tints; }
   // kTableSize colours a tint, along the life.
   const std::vector<uint32_t>& colorTable() const { return _colors; }
 
  private:
   enum Field { X, Y, Z, VX, VY, VZ, Age, Pace, Size, Rotation, Spin, Random, kFields };
+  enum class Pose { Straight, Turned, Stretched };
   struct Frame;
 
   float* field(Field f) { return _data.data() + static_cast<size_t>(f) * _stride; }
@@ -77,7 +80,9 @@ class ParticleSystem {
   template <bool Turbulent> void move(const Frame& frame, int chunk, int from, int to);
   F4 scales(U4 rows) const;
   void writeInstances(Instance* out, int from, int to);
-  template <bool Turning, bool Projected> void writeTriangles(const Frame& frame, int from, int to);
+  void writeStretches(Vec3* out, int from, int to);
+  void writeTriangles(const Frame& frame, int from, int to);
+  template <Pose pose, bool Projected> void writeTriangles(const Frame& frame, int from, int to);
 
   int _capacity, _stride, _count = 0;
   int _threads = 0;
@@ -85,7 +90,7 @@ class ParticleSystem {
   std::vector<float> _sizes;
   std::vector<uint32_t> _colors;
   int _tints = 1;
-  bool _turning = false;
+  Pose _pose = Pose::Straight;
   Effect _effect;
   Vec3 _emitter, _emitterBefore;
   float _rate = 0, _owed = 0;

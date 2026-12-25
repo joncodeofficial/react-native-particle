@@ -241,6 +241,58 @@ static void triangles() {
   CHECK(c[0] == 0 && c[1] == 2 * 127 && c[4] == 1 && c[5] == 2 * 127 + 1);
 }
 
+static void stretches() {
+  Effect e;
+  e.life = {1, 1};
+  e.size = {2, 2};
+  e.velocityX = {30, 30};
+  e.velocityY = {40, 40};
+  e.stretch = 0.2f;  // at 50 a second, 10 longer
+  ParticleSystem s(5);
+  s.setEffect(e);
+  s.burst(5, {});
+  std::vector<float> p(5 * kTriangleFloats), c(p);
+  s.update(0, p.data(), c.data(), nullptr);
+  // Its way is (0.6, 0.8): 6 ahead and behind, 1 to each side.
+  CHECK(near(p[0], -3.6f + 0.8f, 1e-4f) && near(p[1], -4.8f - 0.6f, 1e-4f));
+  CHECK(near(p[4], 3.6f - 0.8f, 1e-4f) && near(p[5], 4.8f + 0.6f, 1e-4f));
+  std::vector<Instance> out(5);
+  std::vector<Vec3> tips(5);
+  s.update(0, out.data(), tips.data());
+  for (const Vec3& tip : tips) CHECK(same(tip, Vec3(3, 4, 0)));
+  // Still: a square, as it was.
+  e.velocityX = e.velocityY = {0, 0};
+  ParticleSystem still(1);
+  still.setEffect(e);
+  still.burst(1, {});
+  still.update(0, p.data(), c.data(), nullptr);
+  CHECK(near(p[0], -1, 1e-5f) && near(p[1], -1, 1e-5f) && near(p[4], 1, 1e-5f) && near(p[5], 1, 1e-5f));
+}
+
+// Through the camera, the tip falls where the projection puts it.
+static void stretchesInDepth() {
+  const Camera cam{Mat4::perspective(1, 0.5f, 0.1f, 100) * Mat4::lookAt(Vec3(4, 3, 9), Vec3(), Vec3(0, 1, 0)), 300, 600};
+  const auto seen = [&](Vec3 at) {
+    const Vec4 clip = cam.viewProjection * Vec4(at, 1);
+    return Vec2{(clip.x() / clip.w() + 1) * 150, (1 - clip.y() / clip.w()) * 300};
+  };
+  Effect e;
+  e.flat = false;
+  e.life = {1, 1};
+  e.size = {0, 0};
+  e.velocityX = {1, 1};
+  e.velocityY = {-2, -2};
+  e.velocityZ = {1.5f, 1.5f};
+  e.stretch = 0.02f;
+  ParticleSystem s(1);
+  s.setEffect(e);
+  s.burst(1, {1, 1, 0});
+  std::vector<float> p(kTriangleFloats), c(p);
+  s.update(0, p.data(), c.data(), &cam);
+  const Vec2 tip = seen(Vec3(1, 1, 0) + Vec3(1, -2, 1.5f) * 0.01f), centre = seen(Vec3(1, 1, 0));
+  CHECK(length(Vec2{p[4], p[5]} - tip) < 0.02f && length(tip - centre) > 0.8f);
+}
+
 static void camera() {
   // Looking along -z from the origin, 90 degrees tall, on a square canvas.
   const Camera cam{Mat4::perspective(1.5707963f, 1, 0.1f, 100), 200, 200};
@@ -303,6 +355,8 @@ int main() {
   shapes();
   staysFlat();
   triangles();
+  stretches();
+  stretchesInDepth();
   camera();
   threadsChangeNothing();
   poolDoesEachOnce();

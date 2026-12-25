@@ -68,7 +68,8 @@ export const flat: Demo[] = [
       speed: [80, 620],
       gravity: { y: 900 },
       drag: 1.8,
-      size: [3, 8],
+      size: [3, 6],
+      stretch: 0.05,
       sizeOverLife: [1, 0],
       colorOverLife: ['#fffbe0', '#ffc233', '#ff5a1f'],
     },
@@ -117,6 +118,19 @@ export const flat: Demo[] = [
     options: { capacity: 2000, rate: 260 },
   },
   {
+    name: 'Rain',
+    effect: {
+      shape: { type: 'box', width: 700, height: 1100 },
+      life: [0.3, 0.6],
+      velocity: { x: [-190, -150], y: [1300, 1700] },
+      size: [3, 5],
+      stretch: 0.04,
+      colorOverLife: ['#bcd9ff00', '#bcd9ff', '#bcd9ff00'],
+    },
+    options: { capacity: 1500, rate: 900 },
+    look: { sprite: 'soft' },
+  },
+  {
     name: 'Fireworks',
     effect: {
       life: [0.7, 1.9],
@@ -142,7 +156,8 @@ export const fountain: Effect = {
   gravity: { y: -7 },
   drag: 0.15,
   turbulence: 6,
-  size: [0.05, 0.13],
+  size: [0.04, 0.1],
+  stretch: 0.05,
   sizeOverLife: [0.5, 1, 0.3],
   colorOverLife: ['#fff6c9', '#ffb02e', '#ff3d6e', '#5b2dff00'],
 };

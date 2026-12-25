@@ -69,6 +69,7 @@ An effect is in the units of what draws it: pixels, metres... Times are seconds 
 | `colorOverLife` | The colours along the life. `'transparent'` keeps the colour before it |
 | `tints` | Each particle takes one of these colours |
 | `rotation`, `spin` | Degrees, and degrees a second |
+| `stretch` | Drawn along its way, longer by what it travels in these seconds: sparks, rain, speed lines. Instead of `rotation` |
 
 A curve is evenly spread, `[0, 1, 0]`, or placed along the life, `[[0, 0], [0.2, 1], [1, 0]]`.
 
@@ -124,6 +125,8 @@ const Instance = d.unstruct({
 })
 ```
 
+If the effect has `stretch`, a second buffer, `system.stretches`, has 16 bytes a particle: from its centre to its tip (x, y, z and a 0). `stretchLayout` describes it.
+
 [`example/src/WebGPU3D.tsx`](example/src/WebGPU3D.tsx) is a whole one.
 
 ## Another 2D canvas
@@ -156,6 +159,7 @@ Cycles a particle for one frame (moved and written) on one thread of a phone, wi
 | Plain | 11 | 19 | 23 |
 | Turbulence | 19 | 28 | 31 |
 | Turning | 11 | 25 | 28 |
+| Stretched | 13 | 25 | 32 |
 
 Threads, in microseconds a frame, with the phone at rest between frames:
 

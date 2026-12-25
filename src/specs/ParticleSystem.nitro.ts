@@ -49,6 +49,7 @@ export interface NativeEffect {
   tints: NativeColorStop[]
   rotation: NativeRange
   spin: NativeRange
+  stretch: number
 }
 
 /** Where 3D particles are seen from, for a 2D canvas. */
@@ -83,13 +84,18 @@ export interface ParticleSystem extends HybridObject<{
   burst(count: number, x: number, y: number, z?: number): void
   clear(): void
 
-  /** One frame of `dt` seconds, for a GPU: writes `instances` and returns how many. */
+  /** One frame of `dt` seconds, for a GPU: writes `instances` (and `stretches`) and returns how many. */
   updateInstances(dt: number): number
   /** One frame of `dt` seconds, for a 2D canvas: writes `positions` and `corners` and returns how many particles. */
   updateTriangles(dt: number, camera?: Camera): number
 
   /** 32 bytes a particle, see `instanceLayout`. Always the same memory. */
   readonly instances: ArrayBuffer
+  /**
+   * If the effect has `stretch`, 16 bytes a particle: x, y, z from its centre to its tip, besides its size, and a 0.
+   * See `stretchLayout`. Always the same memory.
+   */
+  readonly stretches: ArrayBuffer
   /** Two triangles a particle: 6 corners of x, y floats. Always the same memory. */
   readonly positions: ArrayBuffer
   /**

@@ -14,3 +14,15 @@ export const instanceLayout = {
     { shaderLocation: 5, offset: 28, format: 'float32' }, // random: 0 to 1, its own while it lives
   ],
 } as const
+
+/** Bytes a particle takes in `system.stretches`. */
+export const STRETCH_STRIDE = 16
+
+/** `system.stretches`, to follow `instanceLayout`, at the location 6. */
+export const stretchLayout = {
+  arrayStride: STRETCH_STRIDE,
+  stepMode: 'instance',
+  attributes: [
+    { shaderLocation: 6, offset: 0, format: 'float32x3' }, // from the centre to the tip
+  ],
+} as const
