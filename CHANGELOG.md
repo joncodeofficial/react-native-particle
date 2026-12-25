@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.3.1](https://github.com/joncodeofficial/react-native-particle/compare/v2.3.0...v2.3.1) (2026-12-25)
+
+### Documentation
+
+* the effects in motion, and how to help ([ad5876a](https://github.com/joncodeofficial/react-native-particle/commit/ad5876a8570736a4faf60f16e428f66bca25be6a))
+
 ## [2.3.0](https://github.com/joncodeofficial/react-native-particle/compare/v2.2.0...v2.3.0) (2026-12-25)
 
 ### Features

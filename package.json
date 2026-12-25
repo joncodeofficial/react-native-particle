@@ -1,6 +1,6 @@
 {
   "name": "react-native-particle",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Particle engine for React Native: 2D and 3D, in C++ with SIMD, through Nitro Modules. Draw it with React Native Skia or WebGPU.",
   "main": "./lib/commonjs/index.js",
   "module": "./lib/module/index.js",
