@@ -127,10 +127,21 @@ Additive particles do not need `sorted`; smoke and paper do.
 
 ## Images
 
-`sprite` can be an image, or a sheet with the frames of an animation, played once along the life:
+`sprite` can be an image. It loads by itself, keeps its proportions (its longer side is the particle's `size`) and is multiplied by the particle's colour, which is white unless told:
 
 ```tsx
-<Particles system={system} sprite={{ image, columns: 4, rows: 4 }} />
+<Particles system={system} sprite={require('./coin.png')} />
+<Particles system={system} sprite={{ uri: 'https://...' }} />
+<Particles system={system} sprite={image} /> // an SkImage
+```
+
+Or a sheet with the frames of an animation, played once along the life:
+
+```tsx
+<Particles
+  system={system}
+  sprite={{ image: require('./boom.png'), columns: 4, rows: 4 }}
+/>
 ```
 
 With `random: true`, each particle takes one picture instead, of as many as its effect's `variants`. `createSpriteSheet(count, side, draw)` draws a sheet with Skia, with no files.
@@ -185,7 +196,7 @@ A second buffer, `system.poses`, has 16 bytes a particle, as `poseLayout` descri
 
 For a `sorted` effect, give the camera too: `system.updateInstances(dt, camera)`.
 
-[`example/src/webgpu`](example/src/webgpu) has a fountain of stretched particles and cubes that tumble.
+[`example/src/webgpu`](example/src/webgpu) has a fountain of stretched particles, cubes that tumble and coins with a texture.
 
 ## Another 2D canvas
 
