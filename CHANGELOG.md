@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.4.0](https://github.com/joncodeofficial/react-native-particle/compare/v2.3.1...v2.4.0) (2026-12-26)
+
+### Features
+
+* burstAt, particles from many places in one call ([0225b7f](https://github.com/joncodeofficial/react-native-particle/commit/0225b7ff523a6f81d03608654134eefa10001ac3))
+
 ## [2.3.1](https://github.com/joncodeofficial/react-native-particle/compare/v2.3.0...v2.3.1) (2026-12-25)
 
 ### Documentation
