@@ -65,6 +65,12 @@ struct Events {
   Event touches;  // of a ground, landing on it: neither resting nor sliding
 };
 
+// What a burst changes of the effect's look.
+struct Look {
+  float scale = 1;  // of its size
+  int tint = -1;    // which of its tints; -1: any
+};
+
 // The particles of one effect. No drawing, no clock, no threads of its own.
 class ParticleSystem {
  public:
@@ -80,7 +86,7 @@ class ParticleSystem {
   void setThreads(int threads) { _threads = threads; }  // 0: as many as it is worth
 
   // `count` at once, or as many as fit, with this velocity besides the effect's.
-  void burst(int count, Vec3 at, Vec3 velocity = {});
+  void burst(int count, Vec3 at, Vec3 velocity = {}, Look look = {});
   // `rate` a second from the emitter; between two frames they are born along its way.
   void setRate(float rate) { _rate = rate; }
   float rate() const { return _rate; }

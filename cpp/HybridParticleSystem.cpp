@@ -24,6 +24,9 @@ std::optional<::particle::Camera> toEngine(const std::optional<Camera>& camera) 
                             static_cast<float>(camera->height)};
 }
 
+// A place of `burstAt`: where, a scale, a velocity and a tint.
+constexpr size_t kPlaceFloats = 8;
+
 }  // namespace
 
 HybridParticleSystem::HybridParticleSystem(const ::particle::Effect& effect, int capacity, uint32_t seed, int threads)
@@ -72,6 +75,20 @@ void HybridParticleSystem::placeEmitter(double x, double y, std::optional<double
 void HybridParticleSystem::burst(double count, double x, double y, std::optional<double> z) {
   std::lock_guard lock(_mutex);
   _system.burst(static_cast<int>(std::min<double>(count, _system.capacity())), vec3(x, y, z));
+}
+
+void HybridParticleSystem::burstAt(const std::shared_ptr<ArrayBuffer>& memory, double places, double count) {
+  const size_t room = memory->size() / (kPlaceFloats * sizeof(float));
+  if (!(places >= 0 && places <= static_cast<double>(room))) {
+    throw std::invalid_argument("burstAt: `memory` has no room for so many places");
+  }
+  const auto* place = reinterpret_cast<const float*>(memory->data());
+  std::lock_guard lock(_mutex);
+  const int each = static_cast<int>(std::min<double>(count, _system.capacity()));
+  for (size_t i = 0; i < static_cast<size_t>(places); i++, place += kPlaceFloats) {
+    _system.burst(each, {place[0], place[1], place[2]}, {place[4], place[5], place[6]},
+                  {place[3], static_cast<int>(place[7])});
+  }
 }
 
 void HybridParticleSystem::clear() {

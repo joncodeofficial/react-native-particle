@@ -28,6 +28,7 @@ namespace margelo::nitro::particle {
       prototype.registerHybridMethod("moveEmitter", &HybridParticleSystemSpec::moveEmitter);
       prototype.registerHybridMethod("placeEmitter", &HybridParticleSystemSpec::placeEmitter);
       prototype.registerHybridMethod("burst", &HybridParticleSystemSpec::burst);
+      prototype.registerHybridMethod("burstAt", &HybridParticleSystemSpec::burstAt);
       prototype.registerHybridMethod("clear", &HybridParticleSystemSpec::clear);
       prototype.registerHybridMethod("moveForce", &HybridParticleSystemSpec::moveForce);
       prototype.registerHybridMethod("placeGround", &HybridParticleSystemSpec::placeGround);

@@ -138,6 +138,12 @@ export interface ParticleSystem extends HybridObject<{
   placeEmitter(x: number, y: number, z?: number): void
   /** `count` particles at once, or as many as fit. */
   burst(count: number, x: number, y: number, z?: number): void
+  /**
+   * `count` particles at each of the first `places` of `memory`, in one call however many they are.
+   * A place is 8 floats: x, y, z, a scale for their size (1: as it is), a velocity they take besides their own (x, y, z)
+   * and which of the effect's `tints` (-1: any), see `PLACE`. Keep the memory and write over it.
+   */
+  burstAt(memory: ArrayBuffer, places: number, count: number): void
   clear(): void
   /** Puts one of the effect's `forces` somewhere else. */
   moveForce(index: number, x: number, y: number, z?: number): void

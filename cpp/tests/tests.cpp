@@ -113,6 +113,22 @@ static void fallsAsItShould() {
   }
 }
 
+static void looks() {
+  Effect e;
+  e.life = {10, 10};
+  e.size = {4, 4};
+  e.tints = {{0, 1, 0, 0, 1}, {0, 0, 1, 0, 1}, {0, 0, 0, 1, 1}};
+  ParticleSystem s(900);
+  s.setEffect(e);
+  for (int tint = 0; tint < 3; tint++) s.burst(300, {}, {}, {0.5f * static_cast<float>(tint + 1), tint});
+  std::vector<Instance> out(900);
+  CHECK(s.update(0, out.data()) == 900);
+  for (int i = 0; i < 900; i++) {
+    CHECK(near(out[i].size, 2.0f * static_cast<float>(i / 300 + 1), 1e-5f));
+    CHECK(out[i].color == s.colorTable()[static_cast<size_t>(i / 300) * ParticleSystem::kTableSize]);
+  }
+}
+
 static void diesInOrder() {
   Effect e;
   e.life = {0.1f, 1};
@@ -692,6 +708,7 @@ int main() {
   emitterLeavesATrail();
   shapes();
   staysFlat();
+  looks();
   triangles();
   stretches();
   stretchesInDepth();
