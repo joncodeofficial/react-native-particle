@@ -171,9 +171,16 @@ void ParticleSystem::spawn(Vec3 at, Vec3 push) {
   }
 }
 
-void ParticleSystem::burst(int count, Vec3 at, Vec3 velocity) {
+void ParticleSystem::burst(int count, Vec3 at, Vec3 velocity, Look look) {
   for (int n = std::min(count, _capacity - _count); n > 0; n--) {
     spawn(at, velocity);
+    const int i = _count - 1;
+    field(Size)[i] *= look.scale;
+    if (look.tint >= 0) {
+      // The tint is taken from its random number: one in that tint's share, short of the next.
+      const int tint = std::min(look.tint, _tints - 1);
+      field(Random)[i] = (static_cast<float>(tint) + 0.999f * random()) / static_cast<float>(_tints);
+    }
   }
 }
 

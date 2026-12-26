@@ -74,6 +74,7 @@ namespace margelo::nitro::particle {
       virtual void moveEmitter(double x, double y, std::optional<double> z) = 0;
       virtual void placeEmitter(double x, double y, std::optional<double> z) = 0;
       virtual void burst(double count, double x, double y, std::optional<double> z) = 0;
+      virtual void burstAt(const std::shared_ptr<ArrayBuffer>& memory, double places, double count) = 0;
       virtual void clear() = 0;
       virtual void moveForce(double index, double x, double y, std::optional<double> z) = 0;
       virtual void placeGround(double index, const NativeVec3& position, const NativeVec3& normal) = 0;

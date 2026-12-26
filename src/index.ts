@@ -13,3 +13,4 @@ export {
   instanceLayout,
   poseLayout,
 } from './webgpu'
+export { PLACE } from './place'

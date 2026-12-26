@@ -117,6 +117,17 @@ system.clear()
 system.count
 ```
 
+To throw from many places, or each particle its own way, `burstAt` takes them all in one call, from memory you keep:
+
+```ts
+import { PLACE } from 'react-native-particle'
+
+const places = new Float32Array(100 * PLACE.floats)
+// for each: x, y, z, a scale for its size, a velocity (x, y, z) and one of the effect's tints (-1: any)
+places.set([x, y, 0, 1, vx, vy, 0, -1], i * PLACE.floats)
+system.burstAt(places.buffer, count, 1)
+```
+
 All of it works on the JS thread and in worklets.
 
 A system can throw particles of another one:

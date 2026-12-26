@@ -24,6 +24,7 @@ class HybridParticleSystem : public HybridParticleSystemSpec {
   void moveEmitter(double x, double y, std::optional<double> z) override;
   void placeEmitter(double x, double y, std::optional<double> z) override;
   void burst(double count, double x, double y, std::optional<double> z) override;
+  void burstAt(const std::shared_ptr<ArrayBuffer>& memory, double places, double count) override;
   void clear() override;
   void moveForce(double index, double x, double y, std::optional<double> z) override;
   void placeGround(double index, const NativeVec3& position, const NativeVec3& normal) override;
